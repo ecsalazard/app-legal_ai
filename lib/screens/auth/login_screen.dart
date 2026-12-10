@@ -1,0 +1,240 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../main.dart';
+
+class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
+  bool _esRegistro = false;
+  bool _cargando = false;
+
+  final _nombreController = TextEditingController();
+  final _telefonoController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nombreController.dispose();
+    _telefonoController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _autenticar() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _cargando = true);
+
+    try {
+      if (_esRegistro) {
+        // Registro con metadatos (Trigger handle_new_user los guarda en 'perfiles')
+        await supabase.auth.signUp(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+          data: {
+            'nombre_completo': _nombreController.text.trim(),
+            'telefono': _telefonoController.text.trim(),
+          },
+        );
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('¡Cuenta creada con éxito! Ya tienes 5 preguntas legales gratis.'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      } else {
+        // Inicio de sesión
+        await supabase.auth.signInWithPassword(
+          email: _emailController.text.trim(),
+          password: _passwordController.text.trim(),
+        );
+      }
+    } on AuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message), backgroundColor: Colors.red.shade700),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ocurrió un error inesperado. Intenta de nuevo.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cargando = false);
+    }
+  }
+
+  Future<void> _recuperarPassword() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa tu correo electrónico primero para recuperar tu clave.')),
+      );
+      return;
+    }
+
+    try {
+      await supabase.auth.resetPasswordForEmail(email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Te enviamos un enlace a tu correo para restablecer tu contraseña.'),
+            backgroundColor: Colors.blue,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo enviar el correo de recuperación.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24.0),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Card(
+              elevation: 3,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              child: Padding(
+                padding: const EdgeInsets.all(28.0),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.balance, size: 56, color: Color(0xFF1B365D)),
+                      const SizedBox(height: 12),
+                      Text(
+                        _esRegistro ? 'Crea tu Cuenta Legal' : 'Bienvenido de nuevo',
+                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _esRegistro
+                            ? 'Regístrate y obtén 5 consultas legales gratuitas con IA'
+                            : 'Asesoría jurídica especializada en Venezuela',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey.shade600),
+                      ),
+                      const SizedBox(height: 24),
+
+                      // Campos exclusivos de Registro
+                      if (_esRegistro) ...[
+                        TextFormField(
+                          controller: _nombreController,
+                          decoration: const InputDecoration(
+                            labelText: 'Nombre y Apellido',
+                            prefixIcon: Icon(Icons.person_outline),
+                          ),
+                          validator: (v) => v == null || v.trim().isEmpty ? 'Ingresa tu nombre' : null,
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _telefonoController,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Teléfono Móvil (ej. +58 412 1234567)',
+                            prefixIcon: Icon(Icons.phone_android_outlined),
+                          ),
+                          validator: (v) => v == null || v.trim().isEmpty ? 'Ingresa tu teléfono' : null,
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+
+                      // Correo y Contraseña
+                      TextFormField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Correo Electrónico',
+                          prefixIcon: Icon(Icons.email_outlined),
+                        ),
+                        validator: (v) =>
+                            v == null || !v.contains('@') ? 'Ingresa un correo válido' : null,
+                      ),
+                      const SizedBox(height: 14),
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Contraseña',
+                          prefixIcon: Icon(Icons.lock_outline),
+                        ),
+                        validator: (v) =>
+                            v == null || v.length < 6 ? 'Mínimo 6 caracteres' : null,
+                      ),
+
+                      if (!_esRegistro)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _recuperarPassword,
+                            child: const Text('¿Olvidaste tu contraseña?'),
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 20),
+
+                      // Botón principal
+                      SizedBox(
+                        width: double.infinity,
+                        height: 48,
+                        child: FilledButton(
+                          onPressed: _cargando ? null : _autenticar,
+                          child: _cargando
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : Text(_esRegistro ? 'Registrarme Gratis' : 'Iniciar Sesión'),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Alternar entre Login y Registro
+                      TextButton(
+                        onPressed: () => setState(() => _esRegistro = !_esRegistro),
+                        child: Text(
+                          _esRegistro
+                              ? '¿Ya tienes cuenta? Inicia sesión aquí'
+                              : '¿No tienes cuenta? Regístrate gratis',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
