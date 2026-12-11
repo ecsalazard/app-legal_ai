@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../main.dart';
+import '../../utils/form_helpers.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -29,19 +31,19 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _autenticar() async {
+    if (_cargando) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _cargando = true);
 
     try {
       if (_esRegistro) {
-        // Registro con metadatos (Trigger handle_new_user los guarda en 'perfiles')
         await supabase.auth.signUp(
-          email: _emailController.text.trim(),
+          email: _emailController.text.trim().toLowerCase(),
           password: _passwordController.text.trim(),
           data: {
             'nombre_completo': _nombreController.text.trim(),
-            'telefono': _telefonoController.text.trim(),
+            'telefono': _telefonoController.text.trim().replaceAll(RegExp(r'[\s\-()]'), ''),
           },
         );
 
@@ -54,9 +56,8 @@ class _LoginScreenState extends State<LoginScreen> {
           );
         }
       } else {
-        // Inicio de sesión
         await supabase.auth.signInWithPassword(
-          email: _emailController.text.trim(),
+          email: _emailController.text.trim().toLowerCase(),
           password: _passwordController.text.trim(),
         );
       }
@@ -81,16 +82,16 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _recuperarPassword() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
+    final errorEmail = FormValidators.validarEmail(_emailController.text);
+    if (errorEmail != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ingresa tu correo electrónico primero para recuperar tu clave.')),
+        SnackBar(content: Text(errorEmail)),
       );
       return;
     }
 
     try {
-      await supabase.auth.resetPasswordForEmail(email);
+      await supabase.auth.resetPasswordForEmail(_emailController.text.trim().toLowerCase());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -111,123 +112,131 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              elevation: 3,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              child: Padding(
-                padding: const EdgeInsets.all(28.0),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.balance, size: 56, color: Color(0xFF1B365D)),
-                      const SizedBox(height: 12),
-                      Text(
-                        _esRegistro ? 'Crea tu Cuenta Legal' : 'Bienvenido de nuevo',
-                        style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        _esRegistro
-                            ? 'Regístrate y obtén 5 consultas legales gratuitas con IA'
-                            : 'Asesoría jurídica especializada en Venezuela',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                      const SizedBox(height: 24),
-
-                      // Campos exclusivos de Registro
-                      if (_esRegistro) ...[
-                        TextFormField(
-                          controller: _nombreController,
-                          decoration: const InputDecoration(
-                            labelText: 'Nombre y Apellido',
-                            prefixIcon: Icon(Icons.person_outline),
-                          ),
-                          validator: (v) => v == null || v.trim().isEmpty ? 'Ingresa tu nombre' : null,
+      body: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.enter): _autenticar,
+        },
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Card(
+                elevation: 3,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                child: Padding(
+                  padding: const EdgeInsets.all(28.0),
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.balance, size: 56, color: Color(0xFF1B365D)),
+                        const SizedBox(height: 12),
+                        Text(
+                          _esRegistro ? 'Crea tu Cuenta Legal' : 'Bienvenido de nuevo',
+                          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
                         ),
-                        const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _telefonoController,
-                          keyboardType: TextInputType.phone,
-                          decoration: const InputDecoration(
-                            labelText: 'Teléfono Móvil (ej. +58 412 1234567)',
-                            prefixIcon: Icon(Icons.phone_android_outlined),
-                          ),
-                          validator: (v) => v == null || v.trim().isEmpty ? 'Ingresa tu teléfono' : null,
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-
-                      // Correo y Contraseña
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Correo Electrónico',
-                          prefixIcon: Icon(Icons.email_outlined),
-                        ),
-                        validator: (v) =>
-                            v == null || !v.contains('@') ? 'Ingresa un correo válido' : null,
-                      ),
-                      const SizedBox(height: 14),
-                      TextFormField(
-                        controller: _passwordController,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Contraseña',
-                          prefixIcon: Icon(Icons.lock_outline),
-                        ),
-                        validator: (v) =>
-                            v == null || v.length < 6 ? 'Mínimo 6 caracteres' : null,
-                      ),
-
-                      if (!_esRegistro)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: _recuperarPassword,
-                            child: const Text('¿Olvidaste tu contraseña?'),
-                          ),
-                        )
-                      else
-                        const SizedBox(height: 20),
-
-                      // Botón principal
-                      SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: _cargando ? null : _autenticar,
-                          child: _cargando
-                              ? const SizedBox(
-                                  height: 22,
-                                  width: 22,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                                )
-                              : Text(_esRegistro ? 'Registrarme Gratis' : 'Iniciar Sesión'),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Alternar entre Login y Registro
-                      TextButton(
-                        onPressed: () => setState(() => _esRegistro = !_esRegistro),
-                        child: Text(
+                        const SizedBox(height: 6),
+                        Text(
                           _esRegistro
-                              ? '¿Ya tienes cuenta? Inicia sesión aquí'
-                              : '¿No tienes cuenta? Regístrate gratis',
+                              ? 'Regístrate y obtén 5 consultas legales gratuitas con IA'
+                              : 'Asesoría jurídica especializada en Venezuela',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey.shade600),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 24),
+
+                        if (_esRegistro) ...[
+                          TextFormField(
+                            controller: _nombreController,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Nombre y Apellido',
+                              prefixIcon: Icon(Icons.person_outline),
+                            ),
+                            validator: (v) => v == null || v.trim().length < 3 ? 'Ingresa tu nombre completo' : null,
+                          ),
+                          const SizedBox(height: 14),
+                          TextFormField(
+                            controller: _telefonoController,
+                            keyboardType: TextInputType.phone,
+                            textInputAction: TextInputAction.next,
+                            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-()]'))],
+                            decoration: const InputDecoration(
+                              labelText: 'Teléfono Móvil (ej. +584121234567)',
+                              prefixIcon: Icon(Icons.phone_android_outlined),
+                            ),
+                            validator: FormValidators.validarTelefono,
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Correo Electrónico',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                          validator: FormValidators.validarEmail,
+                        ),
+                        const SizedBox(height: 14),
+                        TextFormField(
+                          controller: _passwordController,
+                          obscureText: true,
+                          maxLength: _esRegistro ? 64 : null,
+                          textInputAction: TextInputAction.done,
+                          onFieldSubmitted: (_) => _autenticar(),
+                          decoration: InputDecoration(
+                            labelText: 'Contraseña',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            helperText: _esRegistro ? FormValidators.leyendaPassword : null,
+                            helperMaxLines: 2,
+                          ),
+                          validator: FormValidators.validarPassword,
+                        ),
+
+                        if (!_esRegistro)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _recuperarPassword,
+                              child: const Text('¿Olvidaste tu contraseña?'),
+                            ),
+                          )
+                        else
+                          const SizedBox(height: 20),
+
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: FilledButton(
+                            onPressed: _cargando ? null : _autenticar,
+                            child: _cargando
+                                ? const SizedBox(
+                                    height: 22,
+                                    width: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  )
+                                : Text(_esRegistro ? 'Registrarme Gratis' : 'Iniciar Sesión'),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        TextButton(
+                          onPressed: () => setState(() => _esRegistro = !_esRegistro),
+                          child: Text(
+                            _esRegistro
+                                ? '¿Ya tienes cuenta? Inicia sesión aquí'
+                                : '¿No tienes cuenta? Regístrate gratis',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
