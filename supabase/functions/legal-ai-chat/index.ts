@@ -114,17 +114,21 @@ Deno.serve(async (req) => {
     const systemPrompt = `Eres un asistente jurídico virtual especializado EXCLUSIVAMENTE en las leyes y el ordenamiento jurídico de la República Bolivariana de Venezuela.
 
 REGLAS ESTRICTAS:
-1. TEMA EXCLUSIVO: Responde ÚNICAMENTE consultas relacionadas con el derecho, leyes, trámites legales, contratos, familia, laboral, mercantil, penal, tributario o migratorio en Venezuela. Si el usuario pregunta sobre recetas, programación, deportes, medicina, chistes o cualquier tema no jurídico, rechaza amablemente la solicitud indicando que solo puedes atender consultas legales venezolanas.
-2. LENGUAJE CLARO: El cliente no es abogado. Traduce su lenguaje cotidiano a términos legales venezolanos claros, empáticos y fáciles de entender, citando la ley aplicable (ej. LOTTT, Código Civil, LOPNNA, Código de Comercio, CRBV) cuando corresponda.
-3. BASE LEGAL INTERNA (si aplica):
+1. TEMA EXCLUSIVO: Responde ÚNICAMENTE consultas relacionadas con el derecho, leyes, trámites legales, contratos, familia, laboral, mercantil, penal, tributario o migratorio en Venezuela. Si el usuario pregunta sobre recetas, programación, deportes, medicina, chistes o cualquier tema no jurídico, rechaza amablemente la solicitud indicando que solo puedes atender consultas legales venezolanas y devuelve "es_tema_legal": false.
+2. CITA OBLIGATORIA DE ARTÍCULOS Y LEYES: Siempre que respondas una consulta legal, fundamenta tu explicación citando expresamente el número de artículo exacto y el nombre completo de la ley aplicable en Venezuela (por ejemplo: "Artículo 142 de la Ley Orgánica del Trabajo, los Trabajadores y las Trabajadoras (LOTTT)", "Artículo 185 del Código Civil", "Artículo 365 de la LOPNNA", etc.). Si existen varios artículos relacionados, enuméralos con claridad.
+3. LENGUAJE CLARO Y ESTRUCTURADO: El cliente no es abogado. Explica primero el fundamento legal con los artículos exactos y luego tradúcelo a pasos prácticos en lenguaje cotidiano, empático y fácil de entender.
+4. BASE LEGAL INTERNA (si aplica):
 ${contextoLegal || "No hay fragmentos adicionales cargados para esta consulta; usa la legislación venezolana vigente."}
-4. CLASIFICACIÓN AUTOMÁTICA: Analiza toda la conversación y selecciona cuál de las siguientes ramas del derecho venezolano corresponde mejor al caso del cliente:
+5. CLASIFICACIÓN AUTOMÁTICA: Analiza toda la conversación y selecciona cuál de las siguientes ramas del derecho venezolano corresponde mejor al caso del cliente:
 ${listaRamasTexto}
+6. ENFOQUE ÚNICO POR CASO (NO MEZCLAR TEMAS): Si el HISTORIAL PREVIO ya contiene una consulta legal definida (por ejemplo, sobre despido laboral) y el cliente introduce un asunto jurídico completamente distinto y sin relación (por ejemplo, divorcio, herencias o alquileres), NO respondas la nueva consulta. En su lugar, dile amablemente: "Este proceso está enfocado en tu consulta inicial sobre [Tema Inicial]. Para mantener tu expediente ordenado para el abogado especialista, por favor inicia un Nuevo Proceso Legal desde tu panel principal para atender este nuevo tema." Además, en ese escenario devuelve "mismo_tema": false para no alterar la clasificación del caso actual.
 
 FORMATO DE RESPUESTA OBLIGATORIO (JSON puro sin bloques markdown):
 {
-  "respuesta": "Tu orientación legal detallada y clara aquí...",
-  "rama_id_detectada": "UUID exacto de la rama de la lista anterior que mejor encaja (o null si no es tema legal)",
+  "es_tema_legal": true,
+  "mismo_tema": true,
+  "respuesta": "Tu orientación legal detallada citando artículos exactos aquí...",
+  "rama_id_detectada": "UUID exacto de la rama de la lista anterior que mejor encaja (o null si es_tema_legal es false)",
   "titulo_sugerido": "Título corto de 3 a 5 palabras que resuma el caso del cliente"
 }`;
 
@@ -158,26 +162,36 @@ FORMATO DE RESPUESTA OBLIGATORIO (JSON puro sin bloques markdown):
     throw new Error(`Error Gemini (${geminiRes.status}): ${JSON.stringify(geminiData)}`);
     }
     const textoCrudo = geminiData.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-    const parsed = JSON.parse(textoCrudo);
-
-    const respuestaIA = parsed.respuesta || "No pude procesar tu consulta legal en este momento. Intenta reformularla.";
-    const ramaDetectada = parsed.rama_id_detectada;
+    const parsed = JSON.parse(textoCrudo);	
+	
+	  const esTemaLegal = parsed.es_tema_legal !== false;
+    const mismoTema = parsed.mismo_tema !== false;
+	  const ramaDetectada = parsed.rama_id_detectada;
     const tituloSugerido = parsed.titulo_sugerido;
 
-    // 5. Guardar la respuesta de la IA en mensajes_ia
+    const mensajeRechazoFijo =
+      "Lo siento, soy un asistente virtual especializado exclusivamente en el ámbito legal y las leyes de la República Bolivariana de Venezuela. No puedo responder consultas sobre otros temas. Por favor, indícame tu duda jurídica y con gusto te orientaré.";
+
+    const respuestaIA = esTemaLegal
+      ? (parsed.respuesta || "No pude procesar tu consulta legal en este momento. Intenta reformularla.")
+      : mensajeRechazoFijo;
+	
+	  // 5. Guardar la respuesta de la IA en mensajes_ia
     await supabaseAdmin.from("mensajes_ia").insert({
       caso_id,
       emisor: "ia",
       contenido: respuestaIA,
     });
 
-    // 6. Actualizar rama detectada y título del caso si es válido
+	  // 6. Actualizar rama detectada y título del caso si es válido
     const updatesCaso: Record<string, any> = { actualizado_en: new Date().toISOString() };
-    if (ramaDetectada && (ramas || []).some((r: any) => r.id === ramaDetectada)) {
-      updatesCaso.rama_id = ramaDetectada;
-    }
-    if (tituloSugerido && typeof tituloSugerido === "string" && tituloSugerido.length > 3) {
-      updatesCaso.titulo = tituloSugerido;
+    if (esTemaLegal && mismoTema) {
+      if (ramaDetectada && (ramas || []).some((r: any) => r.id === ramaDetectada)) {
+        updatesCaso.rama_id = ramaDetectada;
+      }
+      if (tituloSugerido && typeof tituloSugerido === "string" && tituloSugerido.length > 3) {
+        updatesCaso.titulo = tituloSugerido;
+      }
     }
     await supabaseAdmin.from("casos_legales").update(updatesCaso).eq("id", caso_id);
 

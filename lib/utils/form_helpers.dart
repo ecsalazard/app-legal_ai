@@ -29,15 +29,37 @@ class FormValidators {
 
   /// Valida password (6 a 64 dígitos, acepta letras, números y símbolos)
   static const String leyendaPassword =
-      'Entre 6 y 64 caracteres. Admite letras, números y símbolos (!@#\$%&*).';
+      'Entre 8 y 64 caracteres: incluye al menos 1 mayúscula, 1 minúscula y 1 número. Admite símbolos (!@#\$%&*).';
 
   static String? validarPassword(String? value) {
     if (value == null || value.isEmpty) {
       return 'Ingresa una contraseña';
     }
-    if (value.length < 6 || value.length > 64) {
-      return 'La contraseña debe tener entre 6 y 64 caracteres';
+    if (value.length < 8 || value.length > 64) {
+      return 'La contraseña debe tener entre 8 y 64 caracteres';
     }
+    if (!RegExp(r'[A-Z]').hasMatch(value)) {
+      return 'Debe incluir al menos una letra mayúscula';
+    }
+    if (!RegExp(r'[a-z]').hasMatch(value)) {
+      return 'Debe incluir al menos una letra minúscula';
+    }
+    if (!RegExp(r'[0-9]').hasMatch(value)) {
+      return 'Debe incluir al menos un número';
+    }
+
+    const clavesComunes = [
+      '12345678',
+      '123456789',
+      'password1',
+      'qwerty123',
+      'admin123',
+      'venezuela1',
+    ];
+    if (clavesComunes.contains(value.toLowerCase())) {
+      return 'Esta contraseña es muy común; elige una más segura';
+    }
+
     return null;
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../main.dart';
-import '../../utils/form_helpers.dart';
 import 'chat_legal_screen.dart';
+import 'contratar_asesoria_screen.dart';
 
 class ClientCasosTab extends StatefulWidget {
   const ClientCasosTab({super.key});
@@ -13,7 +13,6 @@ class ClientCasosTab extends StatefulWidget {
 class _ClientCasosTabState extends State<ClientCasosTab> {
   bool _cargando = true;
   List<Map<String, dynamic>> _casos = [];
-  List<Map<String, dynamic>> _ramas = [];
 
   @override
   void initState() {
@@ -27,21 +26,15 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
       final userId = supabase.auth.currentUser!.id;
       final resCasos = await supabase
           .from('casos_legales')
-          .select('*, ramas_derecho(nombre)')
+          .select('*, ramas_derecho(nombre), pagos(estado, motivo_rechazo, creado_en)')
           .eq('cliente_id', userId)
           .order('actualizado_en', ascending: false);
 
-      final resRamas = await supabase
-          .from('ramas_derecho')
-          .select()
-          .eq('activa', true)
-          .order('nombre');
-
       setState(() {
         _casos = List<Map<String, dynamic>>.from(resCasos);
-        _ramas = List<Map<String, dynamic>>.from(resRamas);
         _cargando = false;
       });
+
       if (_casos.length == 1 && (_casos.first['preguntas_realizadas'] as int) == 0 && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Navigator.push(
@@ -70,7 +63,7 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Nuevo proceso legal abierto. Escribe tus 5 preguntas libremente; la IA clasificará la rama.'),
+            content: Text('Nuevo proceso legal abierto. Escribe tus preguntas libremente; la IA clasificará la rama.'),
             backgroundColor: Colors.green,
           ),
         );
@@ -89,7 +82,7 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
       case 'abierto_gratis':
         return {'texto': 'Consultas IA Gratis Activas', 'color': Colors.green};
       case 'limite_alcanzado':
-        return {'texto': '5/5 Preguntas Usadas · Requiere Asesoría', 'color': Colors.orange.shade800};
+        return {'texto': 'Preguntas Usadas · Requiere Asesoría', 'color': Colors.orange.shade800};
       case 'pendiente_pago':
         return {'texto': 'Pago en Validación', 'color': Colors.blue};
       case 'pagado':
@@ -118,7 +111,6 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
           children: [
-            // Banner informativo sobre procesos abiertos y preguntas gratis
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -138,8 +130,8 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
                   Expanded(
                     child: Text(
                       tieneProcesoAbiertoGratis
-                          ? 'Tienes un proceso legal abierto con preguntas gratis pendientes. Para obtener 5 preguntas nuevas sobre otro tema, inicia un proceso legal nuevo.'
-                          : '¡Inicia un proceso legal nuevo y obtén 5 consultas gratuitas con nuestro asistente jurídico IA!',
+                          ? 'Tienes un proceso legal abierto con preguntas gratis pendientes. Para obtener preguntas nuevas sobre otro tema, inicia un proceso legal nuevo.'
+                          : '¡Inicia un proceso legal nuevo y obtén consultas gratuitas con nuestro asistente jurídico IA!',
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -164,7 +156,15 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
                 final maxPreguntas = caso['max_preguntas_gratis'] as int;
                 final restantes = (maxPreguntas - realizadas).clamp(0, maxPreguntas);
                 final estadoInfo = _infoEstado(caso['estado']);
-                final rama = caso['ramas_derecho']?['nombre'] ?? 'Derecho General';
+                final rama = caso['ramas_derecho']?['nombre'] ?? 'Clasificación pendiente';
+
+                final pagosCaso = List<Map<String, dynamic>>.from(caso['pagos'] ?? []);
+                pagosCaso.sort((a, b) => b['creado_en'].toString().compareTo(a['creado_en'].toString()));
+                final ultimoPagoRechazado = pagosCaso.isNotEmpty &&
+                        pagosCaso.first['estado'] == 'rechazado' &&
+                        caso['estado'] == 'limite_alcanzado'
+                    ? pagosCaso.first
+                    : null;
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -211,21 +211,89 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
                           color: restantes > 0 ? Colors.green : Colors.orange,
                         ),
                         const SizedBox(height: 12),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: FilledButton.icon(
-                            icon: Icon(restantes > 0 ? Icons.chat : Icons.workspace_premium),
-                            label: Text(
-                              restantes > 0 ? 'Continuar Chat IA' : 'Contratar Asesoría (1h)',
+                        if (ultimoPagoRechazado != null) ...[
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.red.shade300),
                             ),
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => ChatLegalScreen(casoId: caso['id'])),
-                              ).then((_) => _cargarDatos());
-                            },
+                            child: Text(
+                              '⚠️ Hubo un problema con tu pago anterior: ${ultimoPagoRechazado['motivo_rechazo'] ?? 'Referencia no válida'}. Por favor selecciona nuevamente tu horario y reporta el pago.',
+                              style: TextStyle(fontSize: 13, color: Colors.red.shade900, fontWeight: FontWeight.w500),
+                            ),
                           ),
-                        ),
+                        ],
+                        if (caso['estado'] == 'pendiente_pago')
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.blue.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              '⏳ Tu pago está en revisión. En cuanto sea aprobado verás tu cita en la pestaña "Citas y Abogados".',
+                              style: TextStyle(fontSize: 13, color: Color(0xFF1B365D)),
+                            ),
+                          )
+                        else if (caso['estado'] == 'cerrado')
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              '🏁 Asesoría completada y proceso cerrado. Si deseas continuar la representación con el abogado, contáctalo directamente.',
+                              style: TextStyle(fontSize: 13, color: Colors.black87),
+                            ),
+                          )
+                        else if (caso['estado'] == 'cita_agendada')
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text(
+                              '✅ Cita gestionada. Revisa su estado (Confirmada, Completada o Cancelada) en la pestaña "Citas y Abogados".',
+                              style: TextStyle(fontSize: 13, color: Colors.green),
+                            ),
+                          )
+                        else
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: FilledButton.icon(
+                              icon: Icon(restantes > 0 ? Icons.chat : Icons.workspace_premium),
+                              label: Text(
+                                restantes > 0 ? 'Continuar Chat IA' : 'Contratar Asesoría (1h)',
+                              ),
+                              onPressed: () {
+                                if (restantes > 0) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => ChatLegalScreen(casoId: caso['id'])),
+                                  ).then((_) => _cargarDatos());
+                                } else {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ContratarAsesoriaScreen(
+                                        casoId: caso['id'],
+                                        ramaIdFiltro: caso['rama_id'],
+                                      ),
+                                    ),
+                                  ).then((_) => _cargarDatos());
+                                }
+                              },
+                            ),
+                          ),
                       ],
                     ),
                   ),

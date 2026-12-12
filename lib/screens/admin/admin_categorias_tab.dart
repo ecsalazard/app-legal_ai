@@ -12,6 +12,9 @@ class _AdminCategoriasTabState extends State<AdminCategoriasTab> {
   bool _cargando = true;
   List<Map<String, dynamic>> _categorias = [];
   int _maxPreguntasGratis = 5;
+  bool _pagoMovilActivo = true;
+  bool _transferenciaActiva = true;
+  bool _zelleActivo = true;
 
   @override
   void initState() {
@@ -27,27 +30,36 @@ class _AdminCategoriasTabState extends State<AdminCategoriasTab> {
           .select()
           .order('precio_minimo', ascending: true);
 
-      final configRes = await supabase
-          .from('configuracion_app')
-          .select('valor')
-          .eq('clave', 'max_preguntas_gratis')
-          .maybeSingle();
+      final configs = await supabase.from('configuracion_app').select();
+      final Map<String, String> mapaCfg = {};
+      for (final c in (configs as List)) {
+        mapaCfg[c['clave']] = c['valor'].toString();
+      }
 
       setState(() {
         _categorias = List<Map<String, dynamic>>.from(data);
-        if (configRes != null) {
-          _maxPreguntasGratis = int.tryParse(configRes['valor'].toString()) ?? 5;
-        }
+        _maxPreguntasGratis = int.tryParse(mapaCfg['max_preguntas_gratis'] ?? '5') ?? 5;
+        _pagoMovilActivo = (mapaCfg['metodo_pago_movil_activo'] ?? 'true') == 'true';
+        _transferenciaActiva = (mapaCfg['metodo_transferencia_activo'] ?? 'true') == 'true';
+        _zelleActivo = (mapaCfg['metodo_zelle_activo'] ?? 'true') == 'true';
         _cargando = false;
       });
     } catch (e) {
       if (mounted) {
         setState(() => _cargando = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al cargar categorías: $e')),
+          SnackBar(content: Text('Error al cargar configuración: $e')),
         );
       }
     }
+  }
+
+  Future<void> _cambiarMetodoPago(String clave, bool nuevoValor) async {
+    await supabase.from('configuracion_app').update({
+      'valor': nuevoValor.toString(),
+      'actualizado_en': DateTime.now().toIso8601String(),
+    }).eq('clave', clave);
+    _cargarCategorias();
   }
 
   void _editarLimitePreguntas() {
@@ -239,6 +251,36 @@ class _AdminCategoriasTabState extends State<AdminCategoriasTab> {
                 icon: const Icon(Icons.edit),
                 tooltip: 'Cambiar cantidad',
                 onPressed: _editarLimitePreguntas,
+              ),
+            ),
+          ),
+          Card(
+            margin: const EdgeInsets.only(bottom: 16),
+            child: Padding(
+              padding: const EdgeInsets.all(14.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Métodos de Pago Habilitados al Cliente', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  SwitchListTile(
+                    dense: true,
+                    title: const Text('Pago Móvil'),
+                    value: _pagoMovilActivo,
+                    onChanged: (v) => _cambiarMetodoPago('metodo_pago_movil_activo', v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    title: const Text('Transferencia Nacional'),
+                    value: _transferenciaActiva,
+                    onChanged: (v) => _cambiarMetodoPago('metodo_transferencia_activo', v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    title: const Text('Zelle'),
+                    value: _zelleActivo,
+                    onChanged: (v) => _cambiarMetodoPago('metodo_zelle_activo', v),
+                  ),
+                ],
               ),
             ),
           ),

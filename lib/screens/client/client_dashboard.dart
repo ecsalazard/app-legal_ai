@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import 'client_casos_tab.dart';
 import 'client_citas_tab.dart';
+import 'client_abogados_tab.dart';
 import 'client_perfil_tab.dart';
 
 class ClientDashboard extends StatefulWidget {
@@ -17,12 +18,14 @@ class _ClientDashboardState extends State<ClientDashboard> {
   final List<Widget> _pestanas = const [
     ClientCasosTab(),
     ClientCitasTab(),
+    ClientAbogadosTab(),
     ClientPerfilTab(),
   ];
 
   final List<String> _titulos = const [
     'Mis Consultas IA',
-    'Citas y Abogados',
+    'Mis Citas',
+    'Directorio de Abogados',
     'Mi Perfil y Ayuda',
   ];
 
@@ -54,7 +57,12 @@ class _ClientDashboardState extends State<ClientDashboard> {
           NavigationDestination(
             icon: Icon(Icons.calendar_today_outlined),
             selectedIcon: Icon(Icons.calendar_today),
-            label: 'Citas y Abogados',
+            label: 'Mis Citas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.gavel_outlined),
+            selectedIcon: Icon(Icons.gavel),
+            label: 'Abogados',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
