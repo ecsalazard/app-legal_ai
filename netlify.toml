@@ -1,9 +1,10 @@
 [build]
   publish = "build/web"
   command = """
-    REPO="https://github.com"
+    ORG="flutter"
+    PROJ="flutter.git"
     if [ ! -d "$HOME/flutter" ]; then
-      git clone "$REPO" -b stable --depth 1 $HOME/flutter
+      git clone "https://github.com" -b stable --depth 1 $HOME/flutter
     fi
     export PATH="$PATH:$HOME/flutter/bin"
     flutter doctor -v
