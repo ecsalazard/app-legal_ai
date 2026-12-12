@@ -119,3 +119,63 @@ class SelectorTeclado<T> extends StatelessWidget {
     );
   }
 }
+/// Campo de contraseña con botón de ojo que muestra la clave SOLO mientras se mantiene presionado
+class CampoPasswordOjito extends StatefulWidget {
+  final TextEditingController controller;
+  final String labelText;
+  final String? helperText;
+  final int? helperMaxLines;
+  final int? maxLength;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onFieldSubmitted;
+  final FormFieldValidator<String>? validator;
+  final IconData prefixIcon;
+
+  const CampoPasswordOjito({
+    super.key,
+    required this.controller,
+    required this.labelText,
+    this.helperText,
+    this.helperMaxLines,
+    this.maxLength,
+    this.textInputAction,
+    this.onFieldSubmitted,
+    this.validator,
+    this.prefixIcon = Icons.lock_outline,
+  });
+
+  @override
+  State<CampoPasswordOjito> createState() => _CampoPasswordOjitoState();
+}
+
+class _CampoPasswordOjitoState extends State<CampoPasswordOjito> {
+  bool _ocultar = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: widget.controller,
+      obscureText: _ocultar,
+      maxLength: widget.maxLength,
+      textInputAction: widget.textInputAction,
+      onFieldSubmitted: widget.onFieldSubmitted,
+      validator: widget.validator,
+      decoration: InputDecoration(
+        labelText: widget.labelText,
+        prefixIcon: Icon(widget.prefixIcon),
+        helperText: widget.helperText,
+        helperMaxLines: widget.helperMaxLines,
+        suffixIcon: GestureDetector(
+          onTapDown: (_) => setState(() => _ocultar = false),
+          onTapUp: (_) => setState(() => _ocultar = true),
+          onTapCancel: () => setState(() => _ocultar = true),
+          child: Tooltip(
+            message: 'Mantén presionado para ver',
+            child: Icon(_ocultar ? Icons.visibility_off : Icons.visibility),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

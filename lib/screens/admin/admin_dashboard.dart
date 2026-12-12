@@ -84,11 +84,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
               SnackBar(
                 content: const Text('🔔 ¡Nuevo reporte de pago recibido! Pendiente por validar.'),
                 backgroundColor: Colors.orange.shade800,
-                duration: const Duration(seconds: 6),
+                duration: const Duration(seconds: 4),
                 action: SnackBarAction(
                   label: 'Ver Pagos',
                   textColor: Colors.white,
-                  onPressed: () => setState(() => _indiceActual = 1),
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    setState(() => _indiceActual = 1);
+                  },
                 ),
               ),
             );
@@ -106,11 +109,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
               SnackBar(
                 content: const Text('🆘 ¡Nueva solicitud de ayuda recibida en Soporte!'),
                 backgroundColor: Colors.red.shade700,
-                duration: const Duration(seconds: 6),
+                duration: const Duration(seconds: 4),
                 action: SnackBarAction(
                   label: 'Ver Ticket',
                   textColor: Colors.white,
-                  onPressed: () => setState(() => _indiceActual = 6),
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    setState(() => _indiceActual = 6);
+                  },
                 ),
               ),
             );
@@ -152,7 +158,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Cerrar sesión',
-            onPressed: () => supabase.auth.signOut(),
+            onPressed: () {
+              ScaffoldMessenger.of(context).clearSnackBars();
+              supabase.auth.signOut();
+            },
           ),
         ],
       ),
@@ -160,6 +169,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _indiceActual,
         onDestinationSelected: (index) {
+          if (index == 1 || index == 6) {
+            ScaffoldMessenger.of(context).clearSnackBars();
+          }
           setState(() => _indiceActual = index);
           _contarPendientes();
         },

@@ -185,20 +185,16 @@ class _LoginScreenState extends State<LoginScreen> {
                           validator: FormValidators.validarEmail,
                         ),
                         const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _passwordController,
-                          obscureText: true,
-                          maxLength: _esRegistro ? 64 : null,
-                          textInputAction: TextInputAction.done,
-                          onFieldSubmitted: (_) => _autenticar(),
-                          decoration: InputDecoration(
-                            labelText: 'Contraseña',
-                            prefixIcon: const Icon(Icons.lock_outline),
-                            helperText: _esRegistro ? FormValidators.leyendaPassword : null,
-                            helperMaxLines: 2,
-                          ),
-                          validator: FormValidators.validarPassword,
-                        ),
+                      CampoPasswordOjito(
+                        controller: _passwordController,
+                        labelText: 'Contraseña',
+                        maxLength: _esRegistro ? 64 : null,
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _autenticar(),
+                        helperText: _esRegistro ? FormValidators.leyendaPassword : null,
+                        helperMaxLines: 2,
+                        validator: FormValidators.validarPassword,
+                      ),
 
                         if (!_esRegistro)
                           Align(

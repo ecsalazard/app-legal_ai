@@ -66,7 +66,6 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
       final nuevoEmail = _emailCtrl.text.trim().toLowerCase();
       final telefonoLimpio = _telefonoCtrl.text.trim().replaceAll(RegExp(r'[\s\-()]'), '');
 
-      // 1. Si cambió el correo electrónico, actualizarlo vía Edge Function para sincronizar Auth + Perfiles + Abogados
       if (nuevoEmail != _emailOriginal.toLowerCase()) {
         final res = await supabase.functions.invoke(
           'admin-gestion-usuarios',
@@ -82,7 +81,6 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
         _emailOriginal = nuevoEmail;
       }
 
-      // 2. Actualizar nombre, teléfono y notificaciones
       await supabase.from('perfiles').update({
         'nombre_completo': _nombreCtrl.text.trim(),
         'telefono': telefonoLimpio,
@@ -90,7 +88,6 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
         'actualizado_en': DateTime.now().toIso8601String(),
       }).eq('id', userId);
 
-      // Si es abogado, sincronizar también teléfono en su ficha profesional
       if (_rolActual == 'abogado') {
         await supabase.from('abogados').update({
           'nombre_completo': _nombreCtrl.text.trim(),
@@ -128,23 +125,18 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextFormField(
+              CampoPasswordOjito(
                 controller: nuevaClaveCtrl,
-                obscureText: true,
+                labelText: 'Nueva Contraseña',
                 maxLength: 64,
-                decoration: const InputDecoration(
-                  labelText: 'Nueva Contraseña',
-                  prefixIcon: Icon(Icons.lock),
-                  helperText: FormValidators.leyendaPassword,
-                  helperMaxLines: 2,
-                ),
+                helperText: FormValidators.leyendaPassword,
+                helperMaxLines: 2,
                 validator: FormValidators.validarPassword,
               ),
               const SizedBox(height: 12),
-              TextFormField(
+              CampoPasswordOjito(
                 controller: confirmarClaveCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Confirmar Contraseña', prefixIcon: Icon(Icons.lock_outline)),
+                labelText: 'Confirmar Contraseña',
                 validator: (v) => v != nuevaClaveCtrl.text ? 'Las contraseñas no coinciden' : null,
               ),
             ],
@@ -186,7 +178,7 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ayuda y Soporte Técnico'),
+        title: const Text('Nueva Solicitud de Ayuda'),
         content: SizedBox(
           width: 440,
           child: Form(
@@ -232,7 +224,6 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                   'mensaje': mensajeCtrl.text.trim(),
                 });
 
-                // Enviar notificación por correo vía Resend
                 try {
                   await supabase.functions.invoke(
                     'enviar-notificacion-email',
@@ -250,7 +241,7 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Solicitud enviada a soporte. Te contactaremos pronto.'),
+                      content: Text('Solicitud enviada a soporte. Puedes ver su avance en "Mis Tickets de Ayuda".'),
                       backgroundColor: Colors.green,
                     ),
                   );
@@ -265,6 +256,199 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  /// Diálogo para que el Cliente o Abogado agregue una respuesta a su ticket abierto
+  Future<void> _responderTicketUsuario(Map<String, dynamic> ticket, VoidCallback onActualizado) async {
+    final respCtrl = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Responder en "${ticket['asunto']}"'),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: respCtrl,
+            maxLines: 3,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Escribe tu comentario para soporte *',
+              hintText: 'Ej: Ya intenté de nuevo y adjunto los detalles...',
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton.icon(
+            icon: const Icon(Icons.send),
+            label: const Text('Enviar Comentario'),
+            onPressed: () async {
+              final texto = respCtrl.text.trim();
+              if (texto.isEmpty) return;
+
+              final historialActual = List<Map<String, dynamic>>.from(ticket['historial_seguimiento'] ?? []);
+              historialActual.add({
+                'autor': 'usuario',
+                'mensaje': texto,
+                'fecha': DateTime.now().toIso8601String(),
+              });
+
+              await supabase.from('tickets_soporte').update({
+                'historial_seguimiento': historialActual,
+                'estado': 'abierto', // Vuelve a 'abierto' para que el Admin vea que hay una nueva respuesta
+              }).eq('id', ticket['id']);
+
+              if (ctx.mounted) Navigator.pop(ctx);
+              onActualizado();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _verMisTickets() async {
+    final userId = supabase.auth.currentUser!.id;
+    List<Map<String, dynamic>> misTickets = List<Map<String, dynamic>>.from(
+      await supabase
+          .from('tickets_soporte')
+          .select()
+          .eq('usuario_id', userId)
+          .order('creado_en', ascending: false),
+    );
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) {
+          Future<void> recargarTickets() async {
+            final res = await supabase
+                .from('tickets_soporte')
+                .select()
+                .eq('usuario_id', userId)
+                .order('creado_en', ascending: false);
+            setModalState(() {
+              misTickets = List<Map<String, dynamic>>.from(res);
+            });
+          }
+
+          return AlertDialog(
+            title: const Text('Mis Tickets de Ayuda'),
+            content: SizedBox(
+              width: 520,
+              height: 440,
+              child: misTickets.isEmpty
+                  ? const Center(child: Text('Aún no has enviado solicitudes de soporte.'))
+                  : ListView.builder(
+                      itemCount: misTickets.length,
+                      itemBuilder: (context, idx) {
+                        final t = misTickets[idx];
+                        final est = t['estado'] ?? 'abierto';
+                        final estaCerrado = est == 'resuelto';
+                        final historial = List<dynamic>.from(t['historial_seguimiento'] ?? []);
+                        final respAdminSimple = t['respuesta_admin']?.toString() ?? '';
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        t['asunto'],
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                      ),
+                                    ),
+                                    Chip(
+                                      label: Text(
+                                        estaCerrado ? 'CERRADO' : est.toString().toUpperCase(),
+                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold),
+                                      ),
+                                      backgroundColor: estaCerrado
+                                          ? Colors.green.shade100
+                                          : (est == 'en_proceso' ? Colors.blue.shade100 : Colors.orange.shade100),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(t['mensaje'], style: TextStyle(color: Colors.grey.shade800)),
+
+                                if (historial.isNotEmpty || respAdminSimple.isNotEmpty) ...[
+                                  const Divider(height: 20),
+                                  const Text(
+                                    'Historial de Seguimiento:',
+                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  if (historial.isEmpty && respAdminSimple.isNotEmpty)
+                                    Text(
+                                      '🛡️ Soporte: $respAdminSimple',
+                                      style: const TextStyle(fontSize: 13, color: Color(0xFF1B365D)),
+                                    )
+                                  else
+                                    ...historial.map((h) {
+                                      final esAdmin = h['autor'] == 'admin';
+                                      return Container(
+                                        width: double.infinity,
+                                        margin: const EdgeInsets.only(bottom: 6),
+                                        padding: const EdgeInsets.all(8),
+                                        decoration: BoxDecoration(
+                                          color: esAdmin ? Colors.blue.shade50 : Colors.grey.shade100,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          '${esAdmin ? "🛡️ Soporte" : "👤 Tú"}: ${h['mensaje']}',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            color: esAdmin ? const Color(0xFF1B365D) : Colors.black87,
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                ],
+
+                                if (!estaCerrado) ...[
+                                  const SizedBox(height: 10),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: OutlinedButton.icon(
+                                      icon: const Icon(Icons.reply, size: 16),
+                                      label: const Text('Responder / Agregar Nota'),
+                                      onPressed: () => _responderTicketUsuario(t, () async {
+                                        await recargarTickets();
+                                        if (mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Comentario enviado a soporte'),
+                                              backgroundColor: Colors.green,
+                                            ),
+                                          );
+                                        }
+                                      }),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            actions: [
+              FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+            ],
+          );
+        },
       ),
     );
   }
@@ -370,10 +554,18 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                     children: [
                       ListTile(
                         leading: const Icon(Icons.support_agent, color: Color(0xFF1B365D)),
-                        title: const Text('Ayuda y Soporte Técnico'),
+                        title: const Text('Solicitar Ayuda a Soporte'),
                         subtitle: const Text('Reportar un problema o contactar a administración'),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: _abrirFormularioSoporte,
+                      ),
+                      const Divider(height: 1),
+                      ListTile(
+                        leading: const Icon(Icons.history, color: Color(0xFF1B365D)),
+                        title: const Text('Mis Tickets de Ayuda (Seguimiento)'),
+                        subtitle: const Text('Ver estado, respuestas y comentar en tus solicitudes'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: _verMisTickets,
                       ),
                       const Divider(height: 1),
                       ListTile(
@@ -389,7 +581,8 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                           if (context.mounted) {
                             _mostrarDocumentoLegal(
                               'Términos y Condiciones',
-                              res?['valor'] ?? 'Texto en actualización.',
+                              res?['valor'] ??
+                                  '1. Naturaleza del Servicio: Las respuestas generadas por el asistente de Inteligencia Artificial tienen carácter exclusivamente orientativo sobre legislación venezolana.',
                             );
                           }
                         },
@@ -408,7 +601,8 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                           if (context.mounted) {
                             _mostrarDocumentoLegal(
                               'Política de Privacidad',
-                              res?['valor'] ?? 'Texto en actualización.',
+                              res?['valor'] ??
+                                  'Tus datos personales y el contenido de tus consultas legales se almacenan bajo cifrado y políticas de acceso estricto (Row-Level Security).',
                             );
                           }
                         },
