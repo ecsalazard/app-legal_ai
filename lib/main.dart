@@ -12,11 +12,16 @@ Future<void> main() async {
 
   try {
     // 1. Cargar variables de entorno desde el archivo .env
-    await dotenv.load(fileName: '.env');
+    await dotenv.load(fileName: '.env').catchError((_) {});
+    const urlDefine = String.fromEnvironment('SUPABASE_URL');
+    const keyDefine = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+    final supabaseUrl = urlDefine.isNotEmpty ? urlDefine : (dotenv.env['SUPABASE_URL'] ?? '');
+    final supabaseAnonKey = keyDefine.isNotEmpty ? keyDefine : (dotenv.env['SUPABASE_ANON_KEY'] ?? '');
     // 2. Inicializar cliente de Supabase
     await Supabase.initialize(
-      url: dotenv.env['SUPABASE_URL'] ?? '',
-      anonKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+      url: supabaseUrl,
+      anonKey: supabaseAnonKey,
     );
     runApp(const AppLegalAI());
   } catch (e) {
