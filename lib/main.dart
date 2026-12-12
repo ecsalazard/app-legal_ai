@@ -10,16 +10,29 @@ import 'screens/lawyer/lawyer_dashboard.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // 1. Cargar variables de entorno desde el archivo .env
-  await dotenv.load(fileName: ".env");
-
-  // 2. Inicializar cliente de Supabase
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
-
-  runApp(const AppLegalAI());
+  try {
+    // 1. Cargar variables de entorno desde el archivo .env
+    await dotenv.load(fileName: '.env');
+    // 2. Inicializar cliente de Supabase
+    await Supabase.initialize(
+      url: dotenv.env['SUPABASE_URL'] ?? '',
+      anonKey: dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+    );
+    runApp(const LegalAiApp());
+  } catch (e) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: SelectableText('Error al iniciar aplicación:\n$e'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 // Acceso global rápido al cliente de Supabase en toda la app
