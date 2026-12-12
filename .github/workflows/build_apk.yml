@@ -24,15 +24,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Crear archivo .env desde Secretos
+      - name: Preparar entorno y compilar APK
         run: |
-          echo "SUPABASE_URL=${{ secrets.SUPABASE_URL }}" > .env
-          echo "SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}" >> .env
-
-      - name: Instalar dependencias y compilar APK
-        run: |
+          touch .env
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Subir APK listo para descargar
         uses: actions/upload-artifact@v4
