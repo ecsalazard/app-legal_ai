@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../config/app_theme.dart';
 import '../../main.dart';
+import '../shared/documentos_cliente_widget.dart';
 
 class ClientCitasTab extends StatefulWidget {
   const ClientCitasTab({super.key});
@@ -167,7 +167,7 @@ class _ClientCitasTabState extends State<ClientCitasTab> {
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: esSeleccionado
-                                        ? AppColors.primario
+                                        ? const Color(0xFF1B365D)
                                         : (tieneCupos ? Colors.green.shade50 : Colors.grey.shade100),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
@@ -271,137 +271,172 @@ class _ClientCitasTabState extends State<ClientCitasTab> {
   Widget build(BuildContext context) {
     if (_cargando) return const Center(child: CircularProgressIndicator());
 
-    return RefreshIndicator(
-      onRefresh: _cargarCitas,
-      child: _citas.isEmpty
-          ? ListView(
-              padding: const EdgeInsets.all(24),
-              children: const [
-                SizedBox(height: 80),
-                Center(
-                  child: Text(
-                    'Aún no tienes citas registradas.\nVe a la pestaña "Abogados" o finaliza tus consultas IA para agendar tu primera sesión.',
-                    textAlign: TextAlign.center,
+    return DefaultTabController(
+      length: 2,
+      child: Column(
+        children: [
+          TabBar(
+            tabs: [
+              Tab(
+                icon: const Icon(Icons.event_available, size: 18),
+                text: 'Mis Citas (${_citas.length})',
+              ),
+              const Tab(
+                icon: Icon(Icons.picture_as_pdf, size: 18),
+                text: 'Documentos PDF',
+              ),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                // PESTAÑA 1: LISTADO DE CITAS
+                RefreshIndicator(
+                  onRefresh: _cargarCitas,
+                  child: _citas.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(24),
+                          children: const [
+                            SizedBox(height: 80),
+                            Center(
+                              child: Text(
+                                'Aún no tienes citas registradas.\nVe a la pestaña "Abogados" o finaliza tus consultas IA para agendar tu primera sesión.',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: _citas.length,
+                          itemBuilder: (context, index) {
+                            final cita = _citas[index];
+                            final abogadoNombre = cita['abogados']?['nombre_completo'] ?? 'Abogado Asignado';
+                            final estado = cita['estado'] as String;
+                            final esProgramada = estado == 'programada';
+                            final esCompletada = estado == 'completada';
+                            final esCancelada = estado == 'cancelada';
+                            final meetUrl = cita['enlace_meet'] as String?;
+                            final inicio = cita['hora_inicio'].toString().substring(0, 5);
+                            final fin = cita['hora_fin'].toString().substring(0, 5);
+
+                            Color cardColor = Colors.indigo.shade50;
+                            if (esCompletada) cardColor = Colors.grey.shade100;
+                            if (esCancelada) cardColor = Colors.orange.shade50;
+
+                            return Card(
+                              color: cardColor,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              child: Padding(
+                                padding: const EdgeInsets.all(14.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        CircleAvatar(
+                                          backgroundColor: esCancelada
+                                              ? Colors.orange.shade800
+                                              : (esCompletada ? Colors.green.shade700 : const Color(0xFF1B365D)),
+                                          foregroundColor: Colors.white,
+                                          child: Icon(
+                                            esCancelada
+                                                ? Icons.event_busy
+                                                : (esCompletada ? Icons.check_circle : Icons.video_call),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(abogadoNombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                                              Text('Fecha: ${cita['fecha']} · $inicio - $fin'),
+                                            ],
+                                          ),
+                                        ),
+                                        Chip(
+                                          label: Text(
+                                            esProgramada
+                                                ? 'CONFIRMADA'
+                                                : (esCompletada ? 'COMPLETADA' : 'CANCELADA'),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: esCancelada
+                                                  ? Colors.orange.shade900
+                                                  : (esCompletada ? Colors.green.shade900 : Colors.indigo.shade900),
+                                            ),
+                                          ),
+                                          backgroundColor: esCancelada
+                                              ? Colors.orange.shade200
+                                              : (esCompletada ? Colors.green.shade100 : Colors.indigo.shade100),
+                                        ),
+                                      ],
+                                    ),
+                                    if (esProgramada && meetUrl != null && meetUrl.isNotEmpty) ...[
+                                      const SizedBox(height: 10),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FilledButton.icon(
+                                          icon: const Icon(Icons.copy, size: 16),
+                                          label: const Text('Copiar Link Google Meet'),
+                                          onPressed: () {
+                                            Clipboard.setData(ClipboardData(text: meetUrl));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('Enlace de Google Meet copiado al portapapeles')),
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    ],
+                                    if (esCancelada) ...[
+                                      const SizedBox(height: 10),
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: Colors.orange.shade300),
+                                        ),
+                                        child: Text(
+                                          '⚠️ El abogado canceló esta sesión: ${cita['motivo_cancelacion'] ?? 'Motivo no especificado'}. Por favor elige un nuevo horario sin costo adicional.',
+                                          style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FilledButton.icon(
+                                          style: FilledButton.styleFrom(backgroundColor: Colors.orange.shade800),
+                                          icon: const Icon(Icons.calendar_month),
+                                          label: const Text('Reprogramar Cita Ahora'),
+                                          onPressed: () => _abrirReprogramacionGratis(cita),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+
+                // PESTAÑA 2: REPOSITORIO DE DOCUMENTOS PDF DEL CLIENTE
+                SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: DocumentosClienteWidget(
+                    clienteId: supabase.auth.currentUser!.id,
+                    rolActual: 'cliente',
                   ),
                 ),
               ],
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: _citas.length,
-              itemBuilder: (context, index) {
-                final cita = _citas[index];
-                final abogadoNombre = cita['abogados']?['nombre_completo'] ?? 'Abogado Asignado';
-                final estado = cita['estado'] as String;
-                final esProgramada = estado == 'programada';
-                final esCompletada = estado == 'completada';
-                final esCancelada = estado == 'cancelada';
-                final meetUrl = cita['enlace_meet'] as String?;
-                final inicio = cita['hora_inicio'].toString().substring(0, 5);
-                final fin = cita['hora_fin'].toString().substring(0, 5);
-
-                Color cardColor = Colors.indigo.shade50;
-                if (esCompletada) cardColor = Colors.grey.shade100;
-                if (esCancelada) cardColor = Colors.orange.shade50;
-
-                return Card(
-                  color: cardColor,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: esCancelada
-                                  ? Colors.orange.shade800
-                                  : (esCompletada ? Colors.green.shade700 : AppColors.primario),
-                              foregroundColor: Colors.white,
-                              child: Icon(
-                                esCancelada
-                                    ? Icons.event_busy
-                                    : (esCompletada ? Icons.check_circle : Icons.video_call),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(abogadoNombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                                  Text('Fecha: ${cita['fecha']} · $inicio - $fin'),
-                                ],
-                              ),
-                            ),
-                            Chip(
-                              label: Text(
-                                esProgramada
-                                    ? 'CONFIRMADA'
-                                    : (esCompletada ? 'COMPLETADA' : 'CANCELADA'),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                  color: esCancelada
-                                      ? Colors.orange.shade900
-                                      : (esCompletada ? Colors.green.shade900 : Colors.indigo.shade900),
-                                ),
-                              ),
-                              backgroundColor: esCancelada
-                                  ? Colors.orange.shade200
-                                  : (esCompletada ? Colors.green.shade100 : Colors.indigo.shade100),
-                            ),
-                          ],
-                        ),
-                        if (esProgramada && meetUrl != null && meetUrl.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: FilledButton.icon(
-                              icon: const Icon(Icons.copy, size: 16),
-                              label: const Text('Copiar Link Google Meet'),
-                              onPressed: () {
-                                Clipboard.setData(ClipboardData(text: meetUrl));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Enlace de Google Meet copiado al portapapeles')),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                        if (esCancelada) ...[
-                          const SizedBox(height: 10),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.orange.shade300),
-                            ),
-                            child: Text(
-                              '⚠️ El abogado canceló esta sesión: ${cita['motivo_cancelacion'] ?? 'Motivo no especificado'}. Por favor elige un nuevo horario sin costo adicional.',
-                              style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(backgroundColor: Colors.orange.shade800),
-                              icon: const Icon(Icons.calendar_month),
-                              label: const Text('Reprogramar Cita Ahora'),
-                              onPressed: () => _abrirReprogramacionGratis(cita),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                );
-              },
             ),
+          ),
+        ],
+      ),
     );
   }
 }

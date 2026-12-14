@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../main.dart';
-import '../shared/mi_perfil_screen.dart';
 import '../../config/app_theme.dart';
+import '../shared/mi_perfil_screen.dart';
+import 'lawyer_expedientes_tab.dart';
+import 'lawyer_plantillas_tab.dart';
 
 class LawyerDashboard extends StatefulWidget {
   const LawyerDashboard({super.key});
@@ -13,6 +15,7 @@ class LawyerDashboard extends StatefulWidget {
 
 class _LawyerDashboardState extends State<LawyerDashboard> {
   bool _cargando = true;
+  int _indiceActual = 0;
   Map<String, dynamic>? _perfilAbogado;
   List<Map<String, dynamic>> _citas = [];
 
@@ -71,7 +74,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
         builder: (_) => Scaffold(
           appBar: AppBar(
             title: const Text('Mi Perfil Profesional'),
-            backgroundColor: AppColors.secundario,
+            backgroundColor: AppColors.primario,
             foregroundColor: Colors.white,
           ),
           body: const MiPerfilWidget(mostrarOpcionesCliente: true),
@@ -246,6 +249,143 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
     );
   }
 
+  Widget _construirTabCitas() {
+    return RefreshIndicator(
+      onRefresh: _cargarPortalAbogado,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            color: AppColors.primario.withValues(alpha: 0.08),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: AppColors.primario,
+                foregroundColor: Colors.white,
+                child: const Icon(Icons.gavel),
+              ),
+              title: Text(
+                '${_perfilAbogado!['nombre_completo']} · Inpre: ${_perfilAbogado!['numero_inpre'] ?? 'N/A'}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                '${_perfilAbogado!['categorias_asesoria']?['nombre_mostrar'] ?? ''} · Tarifa: \$${_perfilAbogado!['tarifa_personalizada']} USD/h · ⭐ ${_perfilAbogado!['valoracion']}',
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Mis Citas Asignadas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          if (_citas.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24.0),
+                child: Center(
+                  child: Text('Aún no tienes citas agendadas por clientes.'),
+                ),
+              ),
+            )
+          else
+            ..._citas.map((cita) {
+              final cliente = cita['perfiles'] ?? {};
+              final caso = cita['casos_legales'] ?? {};
+              final estado = cita['estado'] as String;
+              final esProgramada = estado == 'programada';
+              final meetUrl = cita['enlace_meet'] as String? ?? '';
+              final inicio = cita['hora_inicio'].toString().substring(0, 5);
+              final fin = cita['hora_fin'].toString().substring(0, 5);
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '📅 ${cita['fecha']} · $inicio - $fin',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                          ),
+                          Chip(
+                            label: Text(
+                              estado.toUpperCase(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: esProgramada
+                                    ? Colors.green.shade900
+                                    : (estado == 'cancelada' ? Colors.red.shade900 : Colors.grey.shade800),
+                              ),
+                            ),
+                            backgroundColor: esProgramada
+                                ? Colors.green.shade100
+                                : (estado == 'cancelada' ? Colors.red.shade100 : Colors.grey.shade200),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text('👤 Cliente: ${cliente['nombre_completo'] ?? 'N/A'}'),
+                      Text('📧 ${cliente['email'] ?? 'N/A'}  |  📱 ${cliente['telefono'] ?? 'N/A'}'),
+                      const SizedBox(height: 4),
+                      Text(
+                        '📂 Caso: ${caso['titulo'] ?? 'Consulta'} (${caso['ramas_derecho']?['nombre'] ?? 'General'})',
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      if (cita['motivo_cancelacion'] != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Motivo cancelación: ${cita['motivo_cancelacion']}',
+                          style: const TextStyle(color: Colors.red, fontSize: 13),
+                        ),
+                      ],
+                      const Divider(height: 20),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.history_edu),
+                            label: const Text('Ver 5 Preguntas Previas IA'),
+                            onPressed: () => _verResumenIA(cita),
+                          ),
+                          if (esProgramada && meetUrl.isNotEmpty)
+                            FilledButton.icon(
+                              icon: const Icon(Icons.video_call),
+                              label: const Text('Copiar Link Google Meet'),
+                              onPressed: () {
+                                Clipboard.setData(ClipboardData(text: meetUrl));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Enlace Meet copiado: $meetUrl')),
+                                );
+                              },
+                            ),
+                          if (esProgramada) ...[
+                            TextButton.icon(
+                              icon: const Icon(Icons.check_circle_outline, color: Colors.green),
+                              label: const Text('Marcar Completada', style: TextStyle(color: Colors.green)),
+                              onPressed: () => _marcarComoCompletada(cita['id']),
+                            ),
+                            TextButton.icon(
+                              icon: const Icon(Icons.event_busy, color: Colors.orange),
+                              label: const Text('Cancelar / Reprogramar', style: TextStyle(color: Colors.orange)),
+                              onPressed: () => _abrirCancelarCita(cita),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cargando) return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -253,12 +393,12 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_perfilAbogado != null ? 'Portal · ${_perfilAbogado!['nombre_completo']}' : 'Portal del Abogado'),
-        backgroundColor: AppColors.secundario,
+        backgroundColor: AppColors.primario,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            tooltip: 'Actualizar citas',
+            tooltip: 'Actualizar',
             onPressed: _cargarPortalAbogado,
           ),
           IconButton(
@@ -284,140 +424,36 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: _cargarPortalAbogado,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Card(
-                    color: AppColors.secundario.withValues(alpha: 0.08),
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: Color(0xFF2C5E4F),
-                        foregroundColor: Colors.white,
-                        child: Icon(Icons.gavel),
-                      ),
-                      title: Text(
-                        '${_perfilAbogado!['nombre_completo']} · Inpre: ${_perfilAbogado!['numero_inpre'] ?? 'N/A'}',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        '${_perfilAbogado!['categorias_asesoria']?['nombre_mostrar'] ?? ''} · Tarifa: \$${_perfilAbogado!['tarifa_personalizada']} USD/h · ⭐ ${_perfilAbogado!['valoracion']}',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text('Mis Citas Asignadas', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 10),
-                  if (_citas.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(24.0),
-                        child: Center(
-                          child: Text('Aún no tienes citas agendadas por clientes.'),
-                        ),
-                      ),
-                    )
-                  else
-                    ..._citas.map((cita) {
-                      final cliente = cita['perfiles'] ?? {};
-                      final caso = cita['casos_legales'] ?? {};
-                      final estado = cita['estado'] as String;
-                      final esProgramada = estado == 'programada';
-                      final meetUrl = cita['enlace_meet'] as String? ?? '';
-                      final inicio = cita['hora_inicio'].toString().substring(0, 5);
-                      final fin = cita['hora_fin'].toString().substring(0, 5);
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '📅 ${cita['fecha']} · $inicio - $fin',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                                    ),
-                                  ),
-                                  Chip(
-                                    label: Text(
-                                      estado.toUpperCase(),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: esProgramada
-                                            ? Colors.green.shade900
-                                            : (estado == 'cancelada' ? Colors.red.shade900 : Colors.grey.shade800),
-                                      ),
-                                    ),
-                                    backgroundColor: esProgramada
-                                        ? Colors.green.shade100
-                                        : (estado == 'cancelada' ? Colors.red.shade100 : Colors.grey.shade200),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text('👤 Cliente: ${cliente['nombre_completo'] ?? 'N/A'}'),
-                              Text('📧 ${cliente['email'] ?? 'N/A'}  |  📱 ${cliente['telefono'] ?? 'N/A'}'),
-                              const SizedBox(height: 4),
-                              Text(
-                                '📂 Caso: ${caso['titulo'] ?? 'Consulta'} (${caso['ramas_derecho']?['nombre'] ?? 'General'})',
-                                style: const TextStyle(fontWeight: FontWeight.w500),
-                              ),
-                              if (cita['motivo_cancelacion'] != null) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Motivo cancelación: ${cita['motivo_cancelacion']}',
-                                  style: const TextStyle(color: Colors.red, fontSize: 13),
-                                ),
-                              ],
-                              const Divider(height: 20),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    icon: const Icon(Icons.history_edu),
-                                    label: const Text('Ver 5 Preguntas Previas IA'),
-                                    onPressed: () => _verResumenIA(cita),
-                                  ),
-                                  if (esProgramada && meetUrl.isNotEmpty)
-                                    FilledButton.icon(
-                                      style: FilledButton.styleFrom(backgroundColor: AppColors.primario),
-                                      icon: const Icon(Icons.video_call),
-                                      label: const Text('Copiar Link Google Meet'),
-                                      onPressed: () {
-                                        Clipboard.setData(ClipboardData(text: meetUrl));
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text('Enlace Meet copiado: $meetUrl')),
-                                        );
-                                      },
-                                    ),
-                                  if (esProgramada) ...[
-                                    TextButton.icon(
-                                      icon: const Icon(Icons.check_circle_outline, color: Colors.green),
-                                      label: const Text('Marcar Completada', style: TextStyle(color: Colors.green)),
-                                      onPressed: () => _marcarComoCompletada(cita['id']),
-                                    ),
-                                    TextButton.icon(
-                                      icon: const Icon(Icons.event_busy, color: Colors.orange),
-                                      label: const Text('Cancelar / Reprogramar', style: TextStyle(color: Colors.orange)),
-                                      onPressed: () => _abrirCancelarCita(cita),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                ],
-              ),
+          : IndexedStack(
+              index: _indiceActual,
+              children: [
+                _construirTabCitas(),
+                LawyerExpedientesTab(abogadoId: _perfilAbogado!['id']),
+                LawyerPlantillasTab(perfilAbogado: _perfilAbogado!),
+              ],
+            ),
+      bottomNavigationBar: _perfilAbogado == null
+          ? null
+          : NavigationBar(
+              selectedIndex: _indiceActual,
+              onDestinationSelected: (idx) => setState(() => _indiceActual = idx),
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.video_call_outlined),
+                  selectedIcon: Icon(Icons.video_call),
+                  label: 'Mis Citas',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.folder_shared_outlined),
+                  selectedIcon: Icon(Icons.folder_shared),
+                  label: 'Expedientes',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.description_outlined),
+                  selectedIcon: Icon(Icons.description),
+                  label: 'Plantillas',
+                ),
+              ],
             ),
     );
   }
