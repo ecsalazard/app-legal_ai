@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../main.dart';
 import '../../utils/form_helpers.dart';
+import '../../config/app_theme.dart';
 
 class ContratarAsesoriaScreen extends StatefulWidget {
   final String casoId;
@@ -338,7 +339,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                   child: Container(
                     decoration: BoxDecoration(
                       color: esSeleccionado
-                          ? const Color(0xFF1B365D)
+                          ? AppColors.primario
                           : (tieneCupos ? Colors.green.shade50 : Colors.grey.shade100),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
@@ -412,7 +413,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Agendar Asesoría Especializada (1h)'),
-        backgroundColor: const Color(0xFF1B365D),
+        backgroundColor: AppColors.primario,
         foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
@@ -469,7 +470,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
-                          color: seleccionado ? const Color(0xFF1B365D) : Colors.grey.shade300,
+                          color: seleccionado ? AppColors.primario : Colors.grey.shade300,
                           width: seleccionado ? 2 : 1,
                         ),
                       ),
@@ -478,7 +479,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
                         leading: CircleAvatar(
-                          backgroundColor: const Color(0xFF1B365D),
+                          backgroundColor: AppColors.primario,
                           foregroundColor: Colors.white,
                           child: Text(abg['nombre_completo'].toString().substring(0, 1).toUpperCase()),
                         ),

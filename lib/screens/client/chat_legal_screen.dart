@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'contratar_asesoria_screen.dart';
+import '../../config/app_theme.dart';
 import '../../main.dart';
 
 class ChatLegalScreen extends StatefulWidget {
@@ -168,7 +169,7 @@ class _ChatLegalScreenState extends State<ChatLegalScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1B365D).withValues(alpha: 0.1),
+                      color: AppColors.primario.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.gavel, size: 42, color: Color(0xFF1B365D)),
@@ -239,7 +240,7 @@ class _ChatLegalScreenState extends State<ChatLegalScreen> {
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF1B365D),
+        backgroundColor: AppColors.primario,
         foregroundColor: Colors.white,
       ),
       body: !disclaimerAceptado && realizadas == 0
@@ -256,7 +257,7 @@ class _ChatLegalScreenState extends State<ChatLegalScreen> {
                       Icon(
                         limiteAlcanzado ? Icons.lock_clock : Icons.auto_awesome,
                         size: 18,
-                        color: limiteAlcanzado ? Colors.orange.shade900 : const Color(0xFF1B365D),
+                        color: limiteAlcanzado ? Colors.orange.shade900 : AppColors.primario,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -267,7 +268,7 @@ class _ChatLegalScreenState extends State<ChatLegalScreen> {
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
-                            color: limiteAlcanzado ? Colors.orange.shade900 : const Color(0xFF1B365D),
+                            color: limiteAlcanzado ? Colors.orange.shade900 : AppColors.primario,
                           ),
                         ),
                       ),
@@ -333,7 +334,7 @@ class _ChatLegalScreenState extends State<ChatLegalScreen> {
                                 margin: const EdgeInsets.only(bottom: 12),
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: esUsuario ? const Color(0xFF1B365D) : Colors.grey.shade100,
+                                  color: esUsuario ? AppColors.primario : Colors.grey.shade100,
                                   borderRadius: BorderRadius.circular(14),
                                   border: esUsuario ? null : Border.all(color: Colors.grey.shade300),
                                 ),

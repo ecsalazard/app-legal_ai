@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../../utils/form_helpers.dart';
+import '../../config/app_theme.dart';
 
 class AdminDisponibilidadTab extends StatefulWidget {
   const AdminDisponibilidadTab({super.key});
@@ -328,7 +329,7 @@ class _AdminDisponibilidadTabState extends State<AdminDisponibilidadTab> {
               child: Container(
                 decoration: BoxDecoration(
                   color: esSeleccionado
-                      ? const Color(0xFF1B365D)
+                      ? AppColors.primario
                       : (bloques.isNotEmpty ? Colors.green.shade50 : Colors.grey.shade100),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(

@@ -6,6 +6,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/client/client_dashboard.dart';
 import 'screens/admin/admin_dashboard.dart';
 import 'screens/lawyer/lawyer_dashboard.dart';
+import '../../config/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +28,7 @@ Future<void> main() async {
   } catch (e) {
     runApp(
       MaterialApp(
+        theme: AppColors.obtenerTema(),
         home: Scaffold(
           body: Center(
             child: Padding(
@@ -49,11 +51,11 @@ class AppLegalAI extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Asesoría Legal IA Venezuela',
+      title: 'Iurix · Asistencia Legal Inteligente',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF1B365D), // Azul marino institucional / jurídico
+          seedColor: AppColors.primario, // Azul marino institucional / jurídico
           brightness: Brightness.light,
         ),
         useMaterial3: true,

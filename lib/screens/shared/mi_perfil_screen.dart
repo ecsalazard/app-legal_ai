@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../main.dart';
 import '../../utils/form_helpers.dart';
+import '../../config/app_theme.dart';
 
 class MiPerfilWidget extends StatefulWidget {
   final bool mostrarOpcionesCliente;
@@ -409,7 +410,7 @@ class _MiPerfilWidgetState extends State<MiPerfilWidget> {
                                           '${esAdmin ? "🛡️ Soporte" : "👤 Tú"}: ${h['mensaje']}',
                                           style: TextStyle(
                                             fontSize: 13,
-                                            color: esAdmin ? const Color(0xFF1B365D) : Colors.black87,
+                                            color: esAdmin ? AppColors.primario : Colors.black87,
                                           ),
                                         ),
                                       );

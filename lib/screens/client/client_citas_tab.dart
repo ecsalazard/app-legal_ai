@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../config/app_theme.dart';
 import '../../main.dart';
 
 class ClientCitasTab extends StatefulWidget {
@@ -166,7 +167,7 @@ class _ClientCitasTabState extends State<ClientCitasTab> {
                                 child: Container(
                                   decoration: BoxDecoration(
                                     color: esSeleccionado
-                                        ? const Color(0xFF1B365D)
+                                        ? AppColors.primario
                                         : (tieneCupos ? Colors.green.shade50 : Colors.grey.shade100),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
@@ -316,7 +317,7 @@ class _ClientCitasTabState extends State<ClientCitasTab> {
                             CircleAvatar(
                               backgroundColor: esCancelada
                                   ? Colors.orange.shade800
-                                  : (esCompletada ? Colors.green.shade700 : const Color(0xFF1B365D)),
+                                  : (esCompletada ? Colors.green.shade700 : AppColors.primario),
                               foregroundColor: Colors.white,
                               child: Icon(
                                 esCancelada

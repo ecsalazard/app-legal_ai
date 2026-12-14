@@ -13,7 +13,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  bool _esRegistro = false;
+  bool _esRegistro = true;
   bool _cargando = false;
 
   final _nombreController = TextEditingController();
@@ -131,7 +131,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.balance, size: 56, color: Color(0xFF1B365D)),
+                        Image.asset(
+                          'assets/images/logo.png',
+                          width: 320,
+                          height: null,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.medium,
+                        ),
+                        //const Icon(Icons.balance, size: 56, color: Color(0xFF1B365D)),
                         const SizedBox(height: 12),
                         Text(
                           _esRegistro ? 'Crea tu Cuenta Legal' : 'Bienvenido de nuevo',
@@ -143,11 +150,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         Text(
                           _esRegistro
                               ? 'Regístrate y obtén 5 consultas legales gratuitas con IA'
-                              : 'Asesoría jurídica especializada en Venezuela',
+                              :'',
+                              //: 'Asesoría jurídica especializada en Venezuela',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.grey.shade600),
                         ),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 22),
 
                         if (_esRegistro) ...[
                           TextFormField(
@@ -192,7 +200,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         textInputAction: TextInputAction.done,
                         onFieldSubmitted: (_) => _autenticar(),
                         helperText: _esRegistro ? FormValidators.leyendaPassword : null,
-                        helperMaxLines: 2,
+                        helperMaxLines: 3,
                         validator: FormValidators.validarPassword,
                       ),
 
@@ -223,14 +231,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        TextButton(
-                          onPressed: () => setState(() => _esRegistro = !_esRegistro),
-                          child: Text(
-                            _esRegistro
-                                ? '¿Ya tienes cuenta? Inicia sesión aquí'
-                                : '¿No tienes cuenta? Regístrate gratis',
+                      TextButton(
+                        onPressed: () => setState(() => _esRegistro = !_esRegistro),
+                        child: Text.rich(
+                          TextSpan(
+                            text: _esRegistro ? '¿Ya tienes cuenta? Inicia sesión ' : '¿No tienes cuenta? Regístrate ',
+                            children: const [
+                              TextSpan(
+                                text: 'aquí',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
                           ),
                         ),
+                      ),
                       ],
                     ),
                   ),

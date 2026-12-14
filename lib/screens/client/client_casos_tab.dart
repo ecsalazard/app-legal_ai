@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import 'chat_legal_screen.dart';
 import 'contratar_asesoria_screen.dart';
+import '../../config/app_theme.dart';
 
 class ClientCasosTab extends StatefulWidget {
   const ClientCasosTab({super.key});
@@ -124,7 +125,7 @@ class _ClientCasosTabState extends State<ClientCasosTab> {
                 children: [
                   Icon(
                     tieneProcesoAbiertoGratis ? Icons.info_outline : Icons.auto_awesome,
-                    color: tieneProcesoAbiertoGratis ? Colors.amber.shade900 : const Color(0xFF1B365D),
+                    color: tieneProcesoAbiertoGratis ? Colors.amber.shade900 : AppColors.primario,
                   ),
                   const SizedBox(width: 12),
                   Expanded(

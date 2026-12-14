@@ -4,6 +4,7 @@ import 'client_casos_tab.dart';
 import 'client_citas_tab.dart';
 import 'client_abogados_tab.dart';
 import 'client_perfil_tab.dart';
+import '../../config/app_theme.dart';
 
 class ClientDashboard extends StatefulWidget {
   const ClientDashboard({super.key});
@@ -34,7 +35,7 @@ class _ClientDashboardState extends State<ClientDashboard> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titulos[_indiceActual]),
-        backgroundColor: const Color(0xFF1B365D),
+        backgroundColor: AppColors.primario,
         foregroundColor: Colors.white,
         actions: [
           IconButton(

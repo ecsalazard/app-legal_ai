@@ -9,6 +9,7 @@ import 'admin_abogados_tab.dart';
 import 'admin_disponibilidad_tab.dart';
 import 'admin_base_legal_tab.dart';
 import 'admin_soporte_usuarios_tab.dart';
+import '../../config/app_theme.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -133,7 +134,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         builder: (_) => Scaffold(
           appBar: AppBar(
             title: const Text('Mi Perfil de Administrador'),
-            backgroundColor: const Color(0xFF1B365D),
+            backgroundColor: AppColors.primario,
             foregroundColor: Colors.white,
           ),
           body: const MiPerfilWidget(mostrarOpcionesCliente: false),
@@ -147,7 +148,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Admin · ${_titulos[_indiceActual]}'),
-        backgroundColor: const Color(0xFF1B365D),
+        backgroundColor: AppColors.primario,
         foregroundColor: Colors.white,
         actions: [
           IconButton(

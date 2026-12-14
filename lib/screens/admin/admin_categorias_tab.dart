@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/app_theme.dart';
 import '../../main.dart';
 
 class AdminCategoriasTab extends StatefulWidget {
@@ -297,7 +298,7 @@ class _AdminCategoriasTabState extends State<AdminCategoriasTab> {
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
                 leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF1B365D),
+                  backgroundColor: AppColors.primario,
                   foregroundColor: Colors.white,
                   child: Icon(esFija ? Icons.lock : Icons.tune),
                 ),

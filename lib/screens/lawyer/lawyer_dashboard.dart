@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../main.dart';
 import '../shared/mi_perfil_screen.dart';
+import '../../config/app_theme.dart';
 
 class LawyerDashboard extends StatefulWidget {
   const LawyerDashboard({super.key});
@@ -70,7 +71,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
         builder: (_) => Scaffold(
           appBar: AppBar(
             title: const Text('Mi Perfil Profesional'),
-            backgroundColor: const Color(0xFF2C5E4F),
+            backgroundColor: AppColors.secundario,
             foregroundColor: Colors.white,
           ),
           body: const MiPerfilWidget(mostrarOpcionesCliente: true),
@@ -130,7 +131,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 12,
-                              color: esCliente ? const Color(0xFF1B365D) : Colors.black87,
+                              color: esCliente ? AppColors.primario : Colors.black87,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -252,7 +253,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_perfilAbogado != null ? 'Portal · ${_perfilAbogado!['nombre_completo']}' : 'Portal del Abogado'),
-        backgroundColor: const Color(0xFF2C5E4F),
+        backgroundColor: AppColors.secundario,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
@@ -289,7 +290,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Card(
-                    color: const Color(0xFF2C5E4F).withValues(alpha: 0.08),
+                    color: AppColors.secundario.withValues(alpha: 0.08),
                     child: ListTile(
                       leading: const CircleAvatar(
                         backgroundColor: Color(0xFF2C5E4F),
@@ -386,7 +387,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
                                   ),
                                   if (esProgramada && meetUrl.isNotEmpty)
                                     FilledButton.icon(
-                                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1B365D)),
+                                      style: FilledButton.styleFrom(backgroundColor: AppColors.primario),
                                       icon: const Icon(Icons.video_call),
                                       label: const Text('Copiar Link Google Meet'),
                                       onPressed: () {

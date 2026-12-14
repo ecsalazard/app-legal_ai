@@ -29,7 +29,7 @@ class FormValidators {
 
   /// Valida password (6 a 64 dígitos, acepta letras, números y símbolos)
   static const String leyendaPassword =
-      'Entre 8 y 64 caracteres: incluye al menos 1 mayúscula, 1 minúscula y 1 número. Admite símbolos (!@#\$%&*).';
+      'Mínimo 8 dígitos: incluye al menos 1 mayúscula, 1 minúscula y 1 número. Admite símbolos (!@#\$%&*).';
 
   static String? validarPassword(String? value) {
     if (value == null || value.isEmpty) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../main.dart';
 import '../../utils/form_helpers.dart';
 import 'contratar_asesoria_screen.dart';
+import '../../config/app_theme.dart';
 
 class ClientAbogadosTab extends StatefulWidget {
   const ClientAbogadosTab({super.key});
@@ -145,7 +146,7 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
                       Row(
                         children: [
                           CircleAvatar(
-                            backgroundColor: const Color(0xFF1B365D),
+                            backgroundColor: AppColors.primario,
                             foregroundColor: Colors.white,
                             child: Text(abg['nombre_completo'].toString().substring(0, 1).toUpperCase()),
                           ),
