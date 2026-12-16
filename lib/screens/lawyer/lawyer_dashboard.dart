@@ -74,7 +74,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
         builder: (_) => Scaffold(
           appBar: AppBar(
             title: const Text('Mi Perfil Profesional'),
-            backgroundColor: AppColors.primario,
+            backgroundColor: AppColors.secundario,
             foregroundColor: Colors.white,
           ),
           body: const MiPerfilWidget(mostrarOpcionesCliente: true),
@@ -256,10 +256,10 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
         padding: const EdgeInsets.all(16),
         children: [
           Card(
-            color: AppColors.primario.withValues(alpha: 0.08),
+            color: AppColors.secundario.withValues(alpha: 0.08),
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: AppColors.primario,
+                backgroundColor: AppColors.secundario,
                 foregroundColor: Colors.white,
                 child: const Icon(Icons.gavel),
               ),
@@ -393,7 +393,7 @@ class _LawyerDashboardState extends State<LawyerDashboard> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_perfilAbogado != null ? 'Portal · ${_perfilAbogado!['nombre_completo']}' : 'Portal del Abogado'),
-        backgroundColor: AppColors.primario,
+        backgroundColor: AppColors.secundario,
         foregroundColor: Colors.white,
         actions: [
           IconButton(
