@@ -31,7 +31,7 @@ jobs:
           flutter build apk --release --dart-define=SUPABASE_URL=${{ secrets.SUPABASE_URL }} --dart-define=SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
 
       - name: Subir APK listo para descargar
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: app-legal-ai-android
           path: build/app/outputs/flutter-apk/app-release.apk
