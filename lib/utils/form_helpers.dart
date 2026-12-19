@@ -62,6 +62,35 @@ class FormValidators {
 
     return null;
   }
+
+  /// Lista oficial de Estados de Venezuela
+  static const List<String> estadosVenezuela = [
+    'Distrito Capital',
+    'Amazonas',
+    'Anzoátegui',
+    'Apure',
+    'Aragua',
+    'Barinas',
+    'Bolívar',
+    'Carabobo',
+    'Cojedes',
+    'Delta Amacuro',
+    'Falcón',
+    'Guárico',
+    'La Guaira',
+    'Lara',
+    'Mérida',
+    'Miranda',
+    'Monagas',
+    'Nueva Esparta',
+    'Portuguesa',
+    'Sucre',
+    'Táchira',
+    'Trujillo',
+    'Yaracuy',
+    'Zulia',
+  ];
+
 }
 
 /// Selector desplegable con soporte completo de teclado (Flechas ↑ ↓ + Enter)
@@ -165,14 +194,10 @@ class _CampoPasswordOjitoState extends State<CampoPasswordOjito> {
         prefixIcon: Icon(widget.prefixIcon),
         helperText: widget.helperText,
         helperMaxLines: widget.helperMaxLines,
-        suffixIcon: GestureDetector(
-          onTapDown: (_) => setState(() => _ocultar = false),
-          onTapUp: (_) => setState(() => _ocultar = true),
-          onTapCancel: () => setState(() => _ocultar = true),
-          child: Tooltip(
-            message: 'Mantén presionado para ver',
-            child: Icon(_ocultar ? Icons.visibility_off : Icons.visibility),
-          ),
+        suffixIcon: IconButton(
+          tooltip: _ocultar ? 'Mostrar contraseña' : 'Ocultar contraseña',
+          icon: Icon(_ocultar ? Icons.visibility_off : Icons.visibility),
+          onPressed: () => setState(() => _ocultar = !_ocultar),
         ),
       ),
     );

@@ -152,7 +152,7 @@ class _DocumentosClienteWidgetState extends State<DocumentosClienteWidget> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text('Repositorio Documental (PDF · Máx 5MB)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const Text('Mis Documentos', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
             FilledButton.icon(
               onPressed: _subiendo ? null : _subirNuevoPdf,
               icon: _subiendo
@@ -162,7 +162,36 @@ class _DocumentosClienteWidgetState extends State<DocumentosClienteWidget> {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+                const SizedBox(height: 10),
+        if (widget.rolActual == 'cliente') ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.amber.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.amber.shade300),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, color: Colors.amber.shade900, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Importante: Adjunta únicamente documentos escaneados en formato PDF (máx. 5 MB), completamente nítidos y legibles. No serán válidos documentos borrosos, cortados o con reflejos.',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.amber.shade900,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         if (_cargando)
           const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator()))
         else if (_documentos.isEmpty)

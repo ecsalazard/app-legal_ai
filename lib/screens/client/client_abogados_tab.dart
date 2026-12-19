@@ -17,6 +17,7 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
   List<Map<String, dynamic>> _abogados = [];
   List<Map<String, dynamic>> _ramas = [];
   String _ramaFiltroId = 'todas';
+  String _estadoFiltro = 'todos';
 
   @override
   void initState() {
@@ -100,12 +101,17 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
   Widget build(BuildContext context) {
     if (_cargando) return const Center(child: CircularProgressIndicator());
 
-    final abogadosFiltrados = _ramaFiltroId == 'todas'
-        ? _abogados
-        : _abogados.where((a) {
-            final ramasAbg = (a['abogado_ramas'] as List? ?? []);
-            return ramasAbg.any((r) => r['rama_id'] == _ramaFiltroId);
-          }).toList();
+    final abogadosFiltrados = _abogados.where((a) {
+      if (_ramaFiltroId != 'todas') {
+        final ramasAbg = (a['abogado_ramas'] as List? ?? []);
+        if (!ramasAbg.any((r) => r['rama_id'] == _ramaFiltroId)) return false;
+      }
+      if (_estadoFiltro != 'todos') {
+        final estAbg = (a['estado_venezuela'] ?? 'Distrito Capital').toString();
+        if (estAbg != _estadoFiltro) return false;
+      }
+      return true;
+    }).toList();
 
     return RefreshIndicator(
       onRefresh: _cargarDirectorio,
@@ -122,15 +128,27 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
             ],
             onChanged: (val) => setState(() => _ramaFiltroId = val ?? 'todas'),
           ),
+          const SizedBox(height: 10),
+          SelectorTeclado<String>(
+            label: 'Filtrar por Estado de Residencia',
+            icon: Icons.location_on_outlined,
+            value: _estadoFiltro,
+            items: [
+              const DropdownMenuItem(value: 'todos', child: Text('Todos los estados de Venezuela')),
+              ...FormValidators.estadosVenezuela.map((est) => DropdownMenuItem<String>(value: est, child: Text(est))),
+            ],
+            onChanged: (val) => setState(() => _estadoFiltro = val ?? 'todos'),
+          ),
           const SizedBox(height: 14),
           if (abogadosFiltrados.isEmpty)
             const Padding(
               padding: EdgeInsets.all(24.0),
-              child: Center(child: Text('No hay abogados activos en esta especialización actualmente.')),
+              child: Center(child: Text('No hay abogados activos con los filtros seleccionados.')),
             )
           else
             ...abogadosFiltrados.map((abg) {
               final categoria = abg['categorias_asesoria']?['nombre_mostrar'] ?? '';
+              final estadoRes = abg['estado_venezuela'] ?? 'Distrito Capital';
               final especialidades = (abg['abogado_ramas'] as List? ?? [])
                   .map((item) => item['ramas_derecho']?['nombre']?.toString() ?? '')
                   .where((n) => n.isNotEmpty)
@@ -168,7 +186,7 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
                               border: Border.all(color: Colors.green.shade300),
                             ),
                             child: Text(
-                              '\$${abg['tarifa_personalizada']} / 1h',
+                              'USD ${abg['tarifa_personalizada']} / 1h',
                               style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800),
                             ),
                           ),
@@ -187,13 +205,26 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
                         }).toList(),
                       ),
                       const SizedBox(height: 8),
-                      Row(
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Icon(Icons.star, size: 16, color: Colors.amber.shade700),
-                          Text(' ${abg['valoracion']}   ·   '),
-                          const Icon(Icons.work_outline, size: 16, color: Colors.grey),
-                          Text(' ${abg['anos_experiencia']} años exp.   ·   '),
-                          Text('📍 ${abg['pais_ejercicio']}'),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.star, size: 16, color: Colors.amber.shade700),
+                              Text(' ${abg['valoracion']}'),
+                            ],
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.work_outline, size: 16, color: Colors.grey),
+                              Text(' ${abg['anos_experiencia']} años exp.'),
+                            ],
+                          ),
+                          Text('📍 $estadoRes, ${abg['pais_ejercicio']}'),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -215,7 +246,7 @@ class _ClientAbogadosTabState extends State<ClientAbogadosTab> {
               );
             }),
         ],
-      ),
-    );
-  }
+),
+);
+}
 }

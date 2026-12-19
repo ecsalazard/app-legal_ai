@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'screens/auth/splash_screen.dart';
 import 'screens/auth/login_screen.dart';
 import 'screens/client/client_dashboard.dart';
 import 'screens/admin/admin_dashboard.dart';
@@ -65,7 +65,9 @@ class AppLegalAI extends StatelessWidget {
           fillColor: Colors.grey.shade50,
         ),
       ),
-      home: const AuthGate(),
+      home: const SplashScreen(
+        siguientePantalla: AuthGate(),
+      ),
     );
   }
 }

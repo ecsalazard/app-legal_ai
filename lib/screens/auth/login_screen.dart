@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'registro_abogado_web_screen.dart';
+import '../../config/app_theme.dart';
 import '../../main.dart';
 import '../../utils/form_helpers.dart';
 
@@ -38,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       if (_esRegistro) {
-        await supabase.auth.signUp(
+        final authRes = await supabase.auth.signUp(
           email: _emailController.text.trim().toLowerCase(),
           password: _passwordController.text.trim(),
           data: {
@@ -46,11 +50,17 @@ class _LoginScreenState extends State<LoginScreen> {
             'telefono': _telefonoController.text.trim().replaceAll(RegExp(r'[\s\-()]'), ''),
           },
         );
+        if (authRes.user != null) {
+          await supabase.from('perfiles').update({
+            'acepto_terminos_cliente': true,
+            'fecha_acepto_terminos_cliente': DateTime.now().toIso8601String(),
+          }).eq('id', authRes.user!.id);
+        }
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('¡Cuenta creada con éxito! Ya tienes 5 preguntas legales gratis.'),
+              content: Text('¡Cuenta creada con éxito! Ya tienes consultas legales gratis.'),
               backgroundColor: Colors.green,
             ),
           );
@@ -149,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 6),
                         Text(
                           _esRegistro
-                              ? 'Regístrate y obtén 5 consultas legales gratuitas con IA'
+                              ? 'Regístrate y obtén consultas legales gratuitas con IA'
                               :'',
                               //: 'Asesoría jurídica especializada en Venezuela',
                           textAlign: TextAlign.center,
@@ -236,6 +246,39 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text.rich(
                           TextSpan(
                             text: _esRegistro ? '¿Ya tienes cuenta? Inicia sesión ' : '¿No tienes cuenta? Regístrate ',
+                            children: const [
+                              TextSpan(
+                                text: 'aquí',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          if (kIsWeb) {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const RegistroAbogadoWebScreen()),
+                            );
+                          } else {
+                            final res = await supabase
+                                .from('configuracion_app')
+                                .select('valor')
+                                .eq('clave', 'url_portal_web')
+                                .maybeSingle();
+                            final urlStr = (res?['valor'] ?? '').toString().trim();
+                            if (urlStr.isNotEmpty) {
+                              await launchUrl(Uri.parse(urlStr), mode: LaunchMode.externalApplication);
+                            }
+                          }
+                        },
+                        child: Text.rich(
+                          TextSpan(
+                            //text: '¿Eres Abogado? Trabaja con nosotros ',
+                            text: '¿Eres Abogado? Únete a nuestro equipo ',
+                            style: TextStyle(color: AppColors.secundario),
                             children: const [
                               TextSpan(
                                 text: 'aquí',

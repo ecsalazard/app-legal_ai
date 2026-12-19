@@ -129,7 +129,8 @@ FORMATO DE RESPUESTA OBLIGATORIO (JSON puro sin bloques markdown):
   "mismo_tema": true,
   "respuesta": "Tu orientación legal detallada citando artículos exactos aquí...",
   "rama_id_detectada": "UUID exacto de la rama de la lista anterior que mejor encaja (o null si es_tema_legal es false)",
-  "titulo_sugerido": "Título corto de 3 a 5 palabras que resuma el caso del cliente"
+  "titulo_sugerido": "Título genérico y confidencial basado únicamente en la rama detectada (ej. 'Consulta · Derecho Civil y Familia' o 'Consulta · Derecho Laboral'), SIN incluir nombres, lugares ni detalles personales del caso"
+
 }`;
 
     // 4. Llamar a Google Gemini (gemini-3.5-flash-lite)
@@ -183,13 +184,14 @@ FORMATO DE RESPUESTA OBLIGATORIO (JSON puro sin bloques markdown):
       contenido: respuestaIA,
     });
 
-	  // 6. Actualizar rama detectada y título del caso si es válido
+    // 6. Actualizar rama detectada y título confidencial del caso si es válido
     const updatesCaso: Record<string, any> = { actualizado_en: new Date().toISOString() };
     if (esTemaLegal && mismoTema) {
-      if (ramaDetectada && (ramas || []).some((r: any) => r.id === ramaDetectada)) {
-        updatesCaso.rama_id = ramaDetectada;
-      }
-      if (tituloSugerido && typeof tituloSugerido === "string" && tituloSugerido.length > 3) {
+      const ramaObj = (ramas || []).find((r: any) => r.id === ramaDetectada);
+      if (ramaObj) {
+        updatesCaso.rama_id = ramaObj.id;
+        updatesCaso.titulo = `Consulta · ${ramaObj.nombre}`;
+      } else if (tituloSugerido && typeof tituloSugerido === "string" && tituloSugerido.length > 3) {
         updatesCaso.titulo = tituloSugerido;
       }
     }

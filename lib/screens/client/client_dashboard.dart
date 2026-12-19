@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../main.dart';
+import '../../config/app_theme.dart';
+import '../shared/mi_perfil_screen.dart';
+import 'client_abogados_tab.dart';
 import 'client_casos_tab.dart';
 import 'client_citas_tab.dart';
-import 'client_abogados_tab.dart';
-import 'client_perfil_tab.dart';
-import '../../config/app_theme.dart';
 
 class ClientDashboard extends StatefulWidget {
   const ClientDashboard({super.key});
@@ -20,14 +19,12 @@ class _ClientDashboardState extends State<ClientDashboard> {
     ClientCasosTab(),
     ClientCitasTab(),
     ClientAbogadosTab(),
-    ClientPerfilTab(),
   ];
 
   final List<String> _titulos = const [
     'Mis Consultas IA',
     'Mis Citas',
     'Directorio de Abogados',
-    'Mi Perfil y Ayuda',
   ];
 
   @override
@@ -39,9 +36,23 @@ class _ClientDashboardState extends State<ClientDashboard> {
         foregroundColor: Colors.white,
         actions: [
           IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar sesión',
-            onPressed: () => supabase.auth.signOut(),
+            icon: const Icon(Icons.account_circle, size: 28),
+            tooltip: 'Mi Perfil',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(
+                      title: const Text('Mi Perfil'),
+                      backgroundColor: AppColors.primario,
+                      foregroundColor: Colors.white,
+                    ),
+                    body: const MiPerfilWidget(mostrarOpcionesCliente: true),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -64,11 +75,6 @@ class _ClientDashboardState extends State<ClientDashboard> {
             icon: Icon(Icons.gavel_outlined),
             selectedIcon: Icon(Icons.gavel),
             label: 'Abogados',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Mi Perfil',
           ),
         ],
       ),
