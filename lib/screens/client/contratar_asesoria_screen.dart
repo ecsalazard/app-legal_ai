@@ -34,6 +34,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
 
   String? _categoriaSeleccionadaId;
   Map<String, dynamic>? _abogadoSeleccionado;
+  String _estadoFiltro = 'todos';
 
   // Control del Calendario Mensual Compacto
   DateTime _mesCalendario = DateTime(DateTime.now().year, DateTime.now().month, 1);
@@ -406,9 +407,17 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
   Widget build(BuildContext context) {
     if (_cargando) return const Scaffold(body: Center(child: CircularProgressIndicator()));
 
-    final abogadosFiltrados = _categoriaSeleccionadaId == null
-        ? _abogados
-        : _abogados.where((a) => a['categoria_id'] == _categoriaSeleccionadaId).toList();
+    final abogadosFiltrados = _abogados.where((a) {
+      if (_categoriaSeleccionadaId != null && a['categoria_id'] != _categoriaSeleccionadaId) {
+        return false;
+      }
+      if (_estadoFiltro != 'todos') {
+        final estAbg = (a['estado_venezuela'] ?? 'Distrito Capital').toString();
+        if (estAbg != _estadoFiltro) return false;
+      }
+      return true;
+    }).toList();
+
 
     return Scaffold(
       appBar: AppBar(
@@ -428,6 +437,23 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                 const Text('1. Selecciona Categoría y Abogado Especialista', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 10),
                 if (widget.abogadoPreseleccionado == null) ...[
+                SelectorTeclado<String>(
+                label: 'Filtrar abogados por Estado',
+                icon: Icons.location_on_outlined,
+                value: _estadoFiltro,
+                items: [
+                  const DropdownMenuItem(value: 'todos', child: Text('Todos los estados de Venezuela')),
+                  ...FormValidators.estadosVenezuela.map(
+                    (est) => DropdownMenuItem<String>(value: est, child: Text(est)),
+                  ),
+                ],
+                onChanged: (val) => setState(() {
+                  _estadoFiltro = val ?? 'todos';
+                  _abogadoSeleccionado = null;
+                  _horariosDisponibles = [];
+                }),
+              ),
+              const SizedBox(height: 10),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -487,7 +513,7 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('⭐ ${abg['valoracion']} · ${abg['anos_experiencia']} años exp. · ${abg['categorias_asesoria']?['nombre_mostrar'] ?? ''}'),
+                            Text('⭐ ${abg['valoracion']} · ${abg['anos_experiencia']} años exp. · ${abg['categorias_asesoria']?['nombre_mostrar'] ?? ''} · 📍 ${abg['estado_venezuela'] ?? 'Distrito Capital'}'),
                             const SizedBox(height: 4),
                             Text(abg['especialidad_descripcion'], maxLines: 2, overflow: TextOverflow.ellipsis),
                           ],
@@ -524,42 +550,86 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                 // PASO 3: DATOS BANCARIOS Y FORMULARIO DE REPORTE DE PAGO
                 if (_abogadoSeleccionado != null && _horarioSeleccionado != null) ...[
                   const Divider(height: 32),
-                  Text(
-                    '3. Reportar Pago (\$${_abogadoSeleccionado!['tarifa_personalizada']} USD)',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  if (_metodosHabilitados.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text('No hay métodos de pago activos en este momento. Contacta a soporte.'),
-                      ),
-                    )
-                  else ...[
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.amber.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.amber.shade300),
-                      ),
-                      child: Column(
+                  Builder(
+                    builder: (context) {
+                      final double tarifaUsd = double.tryParse((_abogadoSeleccionado!['tarifa_personalizada'] ?? 0).toString()) ?? 0;
+                      final double tasaBcv = double.tryParse(_configPagos['tasa_bcv_usd'] ?? '0') ?? 0;
+                      final String fechaValorBcv = _configPagos['tasa_bcv_fecha_valor'] ?? '';
+                      final String montoBsExacto = (tarifaUsd * tasaBcv).toStringAsFixed(2);
+                      final bool esBolivares = _metodoPago == 'pago_movil' || _metodoPago == 'transferencia_nacional';
+
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Datos para realizar tu pago:', style: TextStyle(fontWeight: FontWeight.bold)),
-                          const SizedBox(height: 6),
-                          if (_metodosHabilitados.contains('pago_movil'))
-                            Text('• Pago Móvil: ${_configPagos['datos_pago_movil'] ?? ''}'),
-                          if (_metodosHabilitados.contains('transferencia_nacional'))
-                            Text('• Transferencia Nacional: ${_configPagos['datos_transferencia'] ?? ''}'),
-                          if (_metodosHabilitados.contains('zelle'))
-                            Text('• Zelle: ${_configPagos['datos_zelle'] ?? ''}'),
+                          Text(
+                            '3. Reportar Pago (USD ${tarifaUsd.toStringAsFixed(2)}${tasaBcv > 0 ? ' · Bs. $montoBsExacto' : ''})',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 10),
+                          if (_metodosHabilitados.isEmpty)
+                            const Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(16),
+                                child: Text('No hay métodos de pago activos en este momento. Contacta a soporte.'),
+                              ),
+                            )
+                          else ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.shade50,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.amber.shade300),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (esBolivares && tasaBcv > 0) ...[
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Monto exacto a transferir: Bs. $montoBsExacto\n(USD ${tarifaUsd.toStringAsFixed(2)} × Tasa BCV: Bs. $tasaBcv${fechaValorBcv.isNotEmpty ? ' · Fecha valor: $fechaValorBcv' : ''})',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.amber.shade900,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.copy, size: 20),
+                                          tooltip: 'Copiar monto en Bs.',
+                                          onPressed: () {
+                                            Clipboard.setData(ClipboardData(text: montoBsExacto));
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('Monto copiado: Bs. $montoBsExacto')),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                    const Divider(height: 16),
+                                  ],
+                                  const Text('Datos para realizar tu pago:', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 6),
+                                  if (_metodosHabilitados.contains('pago_movil'))
+                                    Text('• Pago Móvil: ${_configPagos['datos_pago_movil'] ?? ''}'),
+                                  if (_metodosHabilitados.contains('transferencia_nacional'))
+                                    Text('• Transferencia Nacional: ${_configPagos['datos_transferencia'] ?? ''}'),
+                                  if (_metodosHabilitados.contains('zelle'))
+                                    Text('• Zelle: ${_configPagos['datos_zelle'] ?? ''}'),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                      );
+                    },
+                  ),
+                  if (_metodosHabilitados.isNotEmpty)
                     Form(
                       key: _formPagoKey,
                       child: Column(
@@ -675,7 +745,6 @@ class _ContratarAsesoriaScreenState extends State<ContratarAsesoriaScreen> {
                     ),
                   ],
                 ],
-              ],
             ),
           ),
         ),

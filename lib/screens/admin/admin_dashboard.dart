@@ -156,14 +156,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
             tooltip: 'Editar Mi Perfil',
             onPressed: _abrirMiPerfilAdmin,
           ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar sesión',
-            onPressed: () {
-              ScaffoldMessenger.of(context).clearSnackBars();
-              supabase.auth.signOut();
-            },
-          ),
         ],
       ),
       body: _pestanas[_indiceActual],

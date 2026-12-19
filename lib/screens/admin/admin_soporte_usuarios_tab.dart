@@ -56,6 +56,188 @@ class _AdminSoporteUsuariosTabState extends State<AdminSoporteUsuariosTab> {
     }
   }
 
+    Future<void> _abrirPanelSeguimientoInactivos() async {
+    // Cargar parámetros actuales
+    final cfgRows = await supabase
+        .from('configuracion_app')
+        .select()
+        .inFilter('clave', ['dias_seguimiento_inactivos', 'asunto_correo_seguimiento', 'cuerpo_correo_seguimiento']);
+
+    int diasEspera = 7;
+    String asunto = 'Recordatorio: Tienes consultas de orientación legal disponibles en Iurix';
+    String cuerpo = '';
+
+    for (final row in (cfgRows as List)) {
+      if (row['clave'] == 'dias_seguimiento_inactivos') diasEspera = int.tryParse(row['valor'].toString()) ?? 7;
+      if (row['clave'] == 'asunto_correo_seguimiento') asunto = row['valor'].toString();
+      if (row['clave'] == 'cuerpo_correo_seguimiento') cuerpo = row['valor'].toString();
+    }
+
+    final diasCtrl = TextEditingController(text: diasEspera.toString());
+    final asuntoCtrl = TextEditingController(text: asunto);
+    final cuerpoCtrl = TextEditingController(text: cuerpo);
+
+    Future<List<Map<String, dynamic>>> buscarElegibles(int dias) async {
+      final fechaLimite = DateTime.now().subtract(Duration(days: dias)).toIso8601String();
+      final clientesRes = await supabase
+          .from('perfiles')
+          .select('id, email, creado_en')
+          .eq('rol', 'cliente')
+          .eq('notificaciones_activas', true)
+          .isFilter('seguimiento_enviado_en', null)
+          .lte('creado_en', fechaLimite);
+
+      final candidatos = List<Map<String, dynamic>>.from(clientesRes);
+      if (candidatos.isEmpty) return [];
+
+      // Verificar quiénes NO han creado ningún caso o no han agotado sus primeras 3 preguntas
+      final elegibles = <Map<String, dynamic>>[];
+      for (final c in candidatos) {
+        final casos = await supabase.from('casos_legales').select('id').eq('cliente_id', c['id']);
+        if ((casos as List).isEmpty) {
+          elegibles.add(c);
+        }
+      }
+      return elegibles;
+    }
+
+    List<Map<String, dynamic>> listaElegibles = await buscarElegibles(diasEspera);
+    bool enviando = false;
+
+    if (!mounted) return;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          title: const Text('Seguimiento Cordial (Clientes sin Consultas)'),
+          content: SizedBox(
+            width: 540,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.blue.shade50,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.people_outline, color: Color(0xFF1B365D)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Clientes elegibles ahora mismo: ${listaElegibles.length} (registrados hace más de ${diasCtrl.text} días sin consultas y sin recordatorio previo).',
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: diasCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(labelText: 'Días transcurridos desde registro'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Recalcular'),
+                        onPressed: () async {
+                          final nuevosDias = int.tryParse(diasCtrl.text.trim()) ?? 7;
+                          final res = await buscarElegibles(nuevosDias);
+                          setModalState(() => listaElegibles = res);
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: asuntoCtrl,
+                    decoration: const InputDecoration(labelText: 'Asunto del correo (Neutro)'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: cuerpoCtrl,
+                    maxLines: 6,
+                    decoration: const InputDecoration(
+                      labelText: 'Plantilla del mensaje (Sin nombres ni tono comercial)',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: enviando ? null : () => Navigator.pop(ctx), child: const Text('Cerrar')),
+            FilledButton.icon(
+              icon: const Icon(Icons.mark_email_read),
+              label: Text(enviando ? 'Enviando...' : 'Enviar a ${listaElegibles.length} Clientes'),
+              onPressed: (enviando || listaElegibles.isEmpty)
+                  ? null
+                  : () async {
+                      setModalState(() => enviando = true);
+                      try {
+                        // Guardar configuración actualizada
+                        await supabase.from('configuracion_app').upsert([
+                          {'clave': 'dias_seguimiento_inactivos', 'valor': diasCtrl.text.trim()},
+                          {'clave': 'asunto_correo_seguimiento', 'valor': asuntoCtrl.text.trim()},
+                          {'clave': 'cuerpo_correo_seguimiento', 'valor': cuerpoCtrl.text.trim()},
+                        ]);
+
+                        final emails = listaElegibles.map((e) => e['email'].toString()).toList();
+                        final ids = listaElegibles.map((e) => e['id'].toString()).toList();
+
+                        await supabase.functions.invoke(
+                          'enviar-notificacion-email',
+                          body: {
+                            'tipo': 'seguimiento_inactivos',
+                            'destinatarios': emails,
+                            'asunto': asuntoCtrl.text.trim(),
+                            'mensaje': cuerpoCtrl.text.trim(),
+                          },
+                        );
+
+                        // Marcar fecha de envío para no volver a enviarles
+                        await supabase
+                            .from('perfiles')
+                            .update({'seguimiento_enviado_en': DateTime.now().toIso8601String()})
+                            .inFilter('id', ids);
+
+                        if (mounted) {
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Recordatorio neutro enviado a ${emails.length} clientes.'),
+                              backgroundColor: Colors.green,
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        setModalState(() => enviando = false);
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Error al enviar: $e'), backgroundColor: Colors.red),
+                          );
+                        }
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _editarEmailSoporte() {
     final ctrl = TextEditingController(text: _emailSoporte);
     final formKey = GlobalKey<FormState>();
@@ -385,6 +567,21 @@ class _AdminSoporteUsuariosTabState extends State<AdminSoporteUsuariosTab> {
               trailing: IconButton(icon: const Icon(Icons.edit), onPressed: _editarEmailSoporte),
             ),
           ),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFFB48A3E),
+                foregroundColor: Colors.white,
+                child: Icon(Icons.forward_to_inbox),
+              ),
+              title: const Text('Seguimiento Cordial (Clientes sin Consultas)', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Enviar recordatorio neutro sobre preguntas gratuitas disponibles'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _abrirPanelSeguimientoInactivos,
+            ),
+          ),
+
           const SizedBox(height: 16),
           const Text('Bandeja de Solicitudes de Ayuda', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
           const SizedBox(height: 8),

@@ -100,6 +100,46 @@ Deno.serve(async (req) => {
       await mandarCorreo([correoDestino], `[Soporte App Legal] ${asunto}`, html);
     }
 
+      // TIPO 3: SEGUIMIENTO CLIENTES INACTIVOS
+      if (body.tipo === "seguimiento_inactivos") {
+      const { destinatarios, asunto, mensaje } = body;
+      if (!Array.isArray(destinatarios) || destinatarios.length === 0) {
+        return new Response(JSON.stringify({ enviados: 0 }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const htmlCuerpo = `
+        <div style="font-family: Arial, sans-serif; color: #333; max-width: 560px; margin: auto; padding: 24px; border: 1px solid #eee; border-radius: 10px;">
+          <h2 style="color: #6B1D2F; margin-top: 0;">Iurix · Orientación Legal</h2>
+          <p style="white-space: pre-line; line-height: 1.6; font-size: 15px;">${mensaje}</p>
+        </div>
+      `;
+
+      // Envío individual para mantener total privacidad entre destinatarios
+      let enviados = 0;
+      for (const email of destinatarios) {
+        const resp = await fetch("https://resend.com", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            from: "Iurix <onboarding@resend.dev>",
+            to: [email],
+            subject: asunto,
+            html: htmlCuerpo,
+          }),
+        });
+        if (resp.ok) enviados++;
+      }
+
+      return new Response(JSON.stringify({ ok: true, enviados }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     return new Response(JSON.stringify({ ok: true }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
