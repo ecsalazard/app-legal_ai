@@ -72,7 +72,7 @@ class AppLegalAI extends StatelessWidget {
       home: (Uri.base.fragment.contains('registro-abogado') ||
               Uri.base.queryParameters['registro'] == 'abogado')
           ? const RegistroAbogadoWebScreen()
-          : const SplashScreen(), // (o el widget que tenías en home:)
+          : const SplashScreen(siguientePantalla: AuthGate()), // (o el widget que tenías en home:)
     );
   }
 }
