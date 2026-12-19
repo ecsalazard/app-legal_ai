@@ -6,6 +6,7 @@ import 'screens/auth/login_screen.dart';
 import 'screens/client/client_dashboard.dart';
 import 'screens/admin/admin_dashboard.dart';
 import 'screens/lawyer/lawyer_dashboard.dart';
+import 'screens/auth/registro_abogado_web_screen.dart';
 import '../../config/app_theme.dart';
 
 Future<void> main() async {
@@ -50,9 +51,12 @@ class AppLegalAI extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+  return MaterialApp(
       title: 'Iurix · Asistencia Legal Inteligente',
       debugShowCheckedModeBanner: false,
+      routes: {
+        '/registro-abogado': (_) => const RegistroAbogadoWebScreen(),
+      },
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
           seedColor: AppColors.primario, // Azul marino institucional / jurídico
@@ -65,9 +69,10 @@ class AppLegalAI extends StatelessWidget {
           fillColor: Colors.grey.shade50,
         ),
       ),
-      home: const SplashScreen(
-        siguientePantalla: AuthGate(),
-      ),
+      home: (Uri.base.fragment.contains('registro-abogado') ||
+              Uri.base.queryParameters['registro'] == 'abogado')
+          ? const RegistroAbogadoWebScreen()
+          : const SplashScreen(), // (o el widget que tenías en home:)
     );
   }
 }
